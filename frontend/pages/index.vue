@@ -75,11 +75,22 @@
           <article class="feat-card feat-card--hero" style="--idx: 0">
             <div class="feat-card__glow" aria-hidden="true" />
             <span class="feat-card__ghost-num" aria-hidden="true">01</span>
-            <div class="feat-card__icon-wrap">
-              <svg class="icon-svg" aria-hidden="true">
-                <use href="/svg-icons/icons.svg#article" />
-              </svg>
-            </div>
+            <figure class="feat-card__photo">
+              <img
+                src="/images/home/games-960.webp"
+                srcset="
+                  /images/home/games-640.webp   640w,
+                  /images/home/games-960.webp   960w,
+                  /images/home/games-1280.webp 1280w
+                "
+                sizes="(min-width: 1100px) 620px, (min-width: 700px) 56vw, 100vw"
+                :alt="$t('pages.home.feature_variety_img_alt')"
+                width="1280"
+                height="951"
+                loading="lazy"
+                decoding="async"
+              />
+            </figure>
             <div class="feat-card__body">
               <h3 class="feat-card__title">{{ $t('pages.home.feature_variety_title') }}</h3>
               <p class="feat-card__text">{{ $t('pages.home.feature_variety_desc') }}</p>
@@ -487,6 +498,7 @@ $indigo-glow: rgba(44, 40, 32, 0.6);
     &::before {
       content: '';
       position: absolute;
+      z-index: 2;
       top: 0;
       left: 2.5rem;
       right: 2.5rem;
@@ -511,8 +523,8 @@ $indigo-glow: rgba(44, 40, 32, 0.6);
       transform: scale(1.25);
     }
 
-    &:hover .feat-card__icon-wrap .icon-svg {
-      filter: drop-shadow(0 0 40px rgba($amber, 0.6));
+    &:hover .feat-card__photo img {
+      transform: scale(1.045);
     }
   }
 
@@ -579,28 +591,44 @@ $indigo-glow: rgba(44, 40, 32, 0.6);
     user-select: none;
   }
 
-  // Large floating icon zone (hero)
-  &__icon-wrap {
+  // Photo of the collection, full-bleed across the top of the hero card and
+  // fading into the card so the text below reads as part of the same piece
+  &__photo {
+    position: relative;
     flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1.5rem 0;
+    min-height: 220px;
+    margin: -2.5rem -2.5rem 1.25rem;
+    overflow: hidden;
 
-    .icon-svg {
-      width: 4.5rem;
-      height: 4.5rem;
-      fill: currentColor;
-      color: $amber;
-      filter: drop-shadow(0 0 28px rgba($amber, 0.38));
-      transition: filter 0.4s ease;
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 30%;
+      transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(to bottom, transparent 45%, var(--secondary-background) 98%),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.25), transparent 30%);
+      pointer-events: none;
+    }
+
+    @media (min-width: 700px) {
+      min-height: 340px;
     }
   }
 
   // Text zone beneath divider (hero)
   &__body {
-    border-top: 1px solid var(--divider);
-    padding-top: 1.5rem;
+    position: relative;
+    margin-top: -2.5rem;
   }
 
   // Horizontal row layout (sat cards)
