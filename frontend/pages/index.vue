@@ -86,7 +86,7 @@
                 sizes="(min-width: 1100px) 620px, (min-width: 700px) 56vw, 100vw"
                 :alt="$t('pages.home.feature_variety_img_alt')"
                 width="1280"
-                height="951"
+                height="819"
                 loading="lazy"
                 decoding="async"
               />
@@ -606,7 +606,7 @@ $indigo-glow: rgba(44, 40, 32, 0.6);
       width: 100%;
       height: 100%;
       object-fit: cover;
-      object-position: center 30%;
+      object-position: center 65%;
       transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -615,13 +615,13 @@ $indigo-glow: rgba(44, 40, 32, 0.6);
       position: absolute;
       inset: 0;
       background:
-        linear-gradient(to bottom, transparent 45%, var(--secondary-background) 98%),
+        linear-gradient(to bottom, transparent 58%, var(--secondary-background) 98%),
         linear-gradient(to bottom, rgba(0, 0, 0, 0.25), transparent 30%);
       pointer-events: none;
     }
 
     @media (min-width: 700px) {
-      min-height: 340px;
+      min-height: 390px;
     }
   }
 
