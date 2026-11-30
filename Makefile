@@ -6,7 +6,8 @@
         prod-up prod-down prod-logs prod-deploy prod-shell prod-artisan \
         deploy deploy-pull deploy-backend deploy-frontend deploy-fix-pull deploy-verify deploy-backup deploy-reset-data deploy-seed-taxonomy deploy-env-set deploy-env-unset \
         server-update server-update-install server-update-install-all \
-        maintenance-on maintenance-off payments-off payments-on
+        maintenance-on maintenance-off payments-off payments-on \
+        deploy-status deploy-restart deploy-clear-cache helper-kit helper-revoke helper-list
 
 ## Erster Start (einmalig)
 setup:
@@ -150,6 +151,8 @@ DEPLOY_SERVER := hetzner-deploy
 DEPLOY_DIR    := /var/www/alle-unsere-abenteuer
 # Basis-URL für deploy-verify
 DEPLOY_URL    := https://alle-unsere-abenteuer.at
+# Wen Helfer:innen im Fehlerfall kontaktieren sollen (steht in ihren Windows-Dateien)
+CONTACT       ?= $(shell git config user.name)
 
 ## Backend + Frontend auf dem Server aktualisieren (git pull, composer, migrate, npm build, pm2 restart)
 deploy: deploy-backend deploy-frontend
@@ -158,13 +161,15 @@ deploy: deploy-backend deploy-frontend
 deploy-pull:
 	ssh $(DEPLOY_SERVER) 'cd $(DEPLOY_DIR) && git pull && git log -1 --oneline'
 
-## Backend-Schritte auf dem Server: composer install, migrate, config/route/view-cache
+## Backend-Schritte auf dem Server: composer install, migrate, config/route/view-cache,
+## queue:restart (die Supervisor-Worker halten sonst den alten Code im Speicher)
 deploy-backend: deploy-pull
-	ssh $(DEPLOY_SERVER) 'cd $(DEPLOY_DIR)/backend && composer install --no-dev --optimize-autoloader --no-interaction && php artisan migrate --force && php artisan config:cache && php artisan route:cache && php artisan view:cache'
+	ssh $(DEPLOY_SERVER) 'cd $(DEPLOY_DIR)/backend && composer install --no-dev --optimize-autoloader --no-interaction && php artisan migrate --force && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan queue:restart'
 
-## Frontend-Schritte auf dem Server: npm ci, build, PM2-Neustart
+## Frontend-Schritte auf dem Server: npm ci, build, PM2-Neustart, danach aktueller Status
+## (statt des Log-Endes, das oft nur alte Fehler zeigt; Logs: ssh hetzner-deploy 'pm2 logs --nostream')
 deploy-frontend: deploy-pull
-	ssh $(DEPLOY_SERVER) 'cd $(DEPLOY_DIR)/frontend && npm ci && npm run build && pm2 restart alle-unsere-abenteuer-frontend && pm2 logs alle-unsere-abenteuer-frontend --lines 20 --nostream'
+	ssh $(DEPLOY_SERVER) 'cd $(DEPLOY_DIR)/frontend && npm ci && npm run build && pm2 restart alle-unsere-abenteuer-frontend && sleep 3 && $(AUA) status'
 
 ## Fix für git pull-Konflikt durch lokale package-lock.json-Änderungen auf dem Server (siehe DEPLOYMENT.md 5.2)
 deploy-fix-pull:
@@ -191,9 +196,10 @@ deploy-reset-data: deploy-backend deploy-backup maintenance-on
 	ssh -t $(DEPLOY_SERVER) 'cd $(DEPLOY_DIR)/backend && php artisan app:reset-test-data'
 	$(MAKE) maintenance-off
 
-# Setzt <NAME>=<wert> in backend/.env auf dem Server (legt die Zeile an, falls sie fehlt) und baut den Config-Cache neu
-SET_BACKEND_ENV = cd $(DEPLOY_DIR)/backend && if grep -q "^$(1)=" .env; then sed -i "s/^$(1)=.*/$(1)=$(2)/" .env; else echo "$(1)=$(2)" >> .env; fi && php artisan config:cache
-MAINTENANCE_BACKEND = $(call SET_BACKEND_ENV,MAINTENANCE_MODE,$(1))
+# Betriebs-Aktionen laufen über scripts/server/aua auf dem Server (aus dem Repo-Checkout,
+# kommt also mit jedem Deploy mit). Dasselbe Skript nutzen die Windows-Helfer-Kits
+# (siehe helper-kit unten), die Logik existiert so nur einmal.
+AUA = $(DEPLOY_DIR)/scripts/server/aua
 
 ## Wartungsmodus einschalten:
 ## - Backend: MAINTENANCE_MODE=true in .env + config:cache → nur Admins können sich einloggen,
@@ -201,15 +207,11 @@ MAINTENANCE_BACKEND = $(call SET_BACKEND_ENV,MAINTENANCE_MODE,$(1))
 ## - Frontend: NUXT_PUBLIC_MAINTENANCE_MODE=true im PM2-Prozess (kein Rebuild nötig)
 ## `pm2 save` sorgt dafür, dass der Zustand einen Server-Neustart überlebt
 maintenance-on:
-	ssh $(DEPLOY_SERVER) '$(call MAINTENANCE_BACKEND,true)'
-	ssh $(DEPLOY_SERVER) 'NUXT_PUBLIC_MAINTENANCE_MODE=true pm2 restart alle-unsere-abenteuer-frontend --update-env && pm2 save'
-	@echo "✓ Wartungsmodus AN (Backend + Frontend) — $(DEPLOY_URL)"
+	ssh $(DEPLOY_SERVER) '$(AUA) maintenance-on'
 
 ## Wartungsmodus ausschalten (Frontend und Backend)
 maintenance-off:
-	ssh $(DEPLOY_SERVER) 'NUXT_PUBLIC_MAINTENANCE_MODE=false pm2 restart alle-unsere-abenteuer-frontend --update-env && pm2 save'
-	ssh $(DEPLOY_SERVER) '$(call MAINTENANCE_BACKEND,false)'
-	@echo "✓ Wartungsmodus AUS (Backend + Frontend) — $(DEPLOY_URL)"
+	ssh $(DEPLOY_SERVER) '$(AUA) maintenance-off'
 
 ## Zahlungen pausieren (z. B. solange Mollie noch nicht live ist):
 ## - niemand kann Mitglied werden, verlängern oder Token kaufen; Registrierung und Login laufen normal
@@ -219,15 +221,39 @@ maintenance-off:
 ## - Mollie-Webhook und Rückkehrseite bleiben aktiv, bereits gestartete Zahlungen werden noch verbucht
 ## Zuerst das Backend sperren, damit kein angezeigter Kauf-Button ins Leere führt.
 payments-off:
-	ssh $(DEPLOY_SERVER) '$(call SET_BACKEND_ENV,PAYMENTS_DISABLED,true)'
-	ssh $(DEPLOY_SERVER) 'NUXT_PUBLIC_PAYMENTS_DISABLED=true pm2 restart alle-unsere-abenteuer-frontend --update-env && pm2 save'
-	@echo "✓ Zahlungen PAUSIERT (Backend + Frontend) — $(DEPLOY_URL)"
+	ssh $(DEPLOY_SERVER) '$(AUA) payments-off'
 
 ## Zahlungen wieder freigeben (Backend zuerst, damit die Buttons nie vor dem Backend erscheinen)
 payments-on:
-	ssh $(DEPLOY_SERVER) '$(call SET_BACKEND_ENV,PAYMENTS_DISABLED,false)'
-	ssh $(DEPLOY_SERVER) 'NUXT_PUBLIC_PAYMENTS_DISABLED=false pm2 restart alle-unsere-abenteuer-frontend --update-env && pm2 save'
-	@echo "✓ Zahlungen AKTIV (Backend + Frontend) — $(DEPLOY_URL)"
+	ssh $(DEPLOY_SERVER) '$(AUA) payments-on'
+
+## Zustand am Server: Wartungsmodus, Zahlungen, Frontend-Prozess, Webseite/API, Queue
+deploy-status:
+	ssh $(DEPLOY_SERVER) '$(AUA) status'
+
+## Frontend (PM2) und Queue-Worker neu starten, falls etwas hängt; zeigt danach den Status
+deploy-restart:
+	ssh $(DEPLOY_SERVER) '$(AUA) restart'
+
+## Laravel-Caches leeren und neu aufbauen (config, route, view, App-Cache)
+deploy-clear-cache:
+	ssh $(DEPLOY_SERVER) '$(AUA) clear-cache'
+
+## Windows-Kit für eine Helferin/einen Helfer bauen, z. B. make helper-kit NAME=uschi
+## Erzeugt einen eigenen SSH-Schlüssel, der am Server NUR die Aktionen von scripts/server/aua
+## ausführen darf (kein Login, keine Shell), trägt ihn ein und packt alles mit Doppelklick-Dateien
+## und Anleitung nach helper-kits/<name>.zip. Wer was gemacht hat: backend/storage/logs/aua-actions.log
+helper-kit:
+	@scripts/helper-kit/build.sh "$(NAME)" "$(DEPLOY_SERVER)" "$(AUA)" "$(CONTACT)"
+
+## Zugang eines Helfers wieder entfernen, z. B. make helper-revoke NAME=uschi
+helper-revoke:
+	@printf '%s' "$(NAME)" | grep -Eq '^[a-z0-9-]+$$' || { echo "Aufruf: make helper-revoke NAME=vorname"; exit 1; }
+	@ssh $(DEPLOY_SERVER) 'f=~/.ssh/authorized_keys; grep -q " aua-helper:$(NAME)$$" $$f || { echo "Kein Zugang für $(NAME) gefunden."; exit 1; }; { grep -v " aua-helper:$(NAME)$$" $$f || true; } > $$f.new && cat $$f.new > $$f && rm $$f.new && echo "✓ Zugang für $(NAME) entfernt."'
+
+## Alle eingetragenen Helfer-Zugänge anzeigen
+helper-list:
+	@ssh $(DEPLOY_SERVER) 'grep -o " aua-helper:[a-z0-9-]*$$" ~/.ssh/authorized_keys | sed "s/ aua-helper://" || echo "Keine Helfer-Zugänge."'
 
 ## Eine Variable in backend/.env auf dem Server setzen, z. B.:
 ##   make deploy-env-set KEY=MOLLIE_KEY

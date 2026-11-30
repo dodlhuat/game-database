@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Operating actions for the live server: maintenance mode, payments, cache,
+# restart, status. Runs ON the server, from the repo checkout.
+#
+#   Admins (Makefile):  ssh hetzner-deploy '/var/www/alle-unsere-abenteuer/scripts/server/aua status'
+#   Helpers (Windows):  their key in ~/.ssh/authorized_keys is locked to this script
+#                       ("forced command", see `make helper-kit`), so the action
+#                       arrives in $SSH_ORIGINAL_COMMAND and nothing else can run.
+#
+# Usage: aua [--as NAME] <action>
+set -euo pipefail
+
+APP_DIR=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
+BACKEND="$APP_DIR/backend"
+PM2_APP=alle-unsere-abenteuer-frontend
+LOG="$BACKEND/storage/logs/aua-actions.log"
+
+ACTIONS="maintenance-on maintenance-off payments-off payments-on clear-cache restart status"
+
+actor=admin
+if [ "${1:-}" = "--as" ]; then
+  actor=${2:?--as braucht einen Namen}
+  shift 2
+fi
+
+# A helper key passes no arguments: the action is what the client asked to run.
+# Taken word by word and checked against the list below, never evaluated.
+if [ $# -eq 0 ] && [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then
+  read -r -a requested <<<"$SSH_ORIGINAL_COMMAND"
+  set -- "${requested[@]}"
+fi
+
+action=${1:-}
+if [ $# -ne 1 ] || [[ " $ACTIONS " != *" $action "* ]]; then
+  echo "Unbekannte Aktion: ${*:-<keine>}"
+  echo "Moeglich: $ACTIONS"
+  exit 2
+fi
+
+# One action at a time, even when two people press a button together
+exec 9>"${TMPDIR:-/tmp}/aua.lock"
+if ! flock -w 120 9; then
+  echo "Gerade laeuft schon eine andere Aktion. Bitte in ein paar Minuten nochmal versuchen."
+  exit 1
+fi
+
+log() {
+  mkdir -p "$(dirname "$LOG")"
+  printf '%s %s %s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$actor" "$action" "$1" >>"$LOG"
+}
+trap 'log FEHLER; echo; echo "✗ Das hat nicht geklappt (siehe Meldung oben)."' ERR
+
+env_val() {
+  grep -E "^$1=" "$BACKEND/.env" | tail -1 | cut -d= -f2- | sed -E "s/^\"(.*)\"\$/\1/; s/^'(.*)'\$/\1/"
+}
+
+# Sets KEY=value in backend/.env (adds the line if missing) and rebuilds the config cache
+set_backend_env() {
+  if grep -q "^$1=" "$BACKEND/.env"; then
+    sed -i "s/^$1=.*/$1=$2/" "$BACKEND/.env"
+  else
+    echo "$1=$2" >>"$BACKEND/.env"
+  fi
+  (cd "$BACKEND" && php artisan config:cache >/dev/null)
+}
+
+# Restarts the frontend with one public env var changed (no rebuild needed)
+set_frontend_env() {
+  env "$1=$2" pm2 restart "$PM2_APP" --update-env >/dev/null
+  pm2 save >/dev/null
+}
+
+http_code() {
+  curl -s -o /dev/null -m 10 -w '%{http_code}' "$1" || true
+}
+
+on_off() {
+  case "$1" in true) echo "AN" ;; *) echo "aus" ;; esac
+}
+
+status() {
+  local site maintenance payments pm2_state frontend api
+  site=$(env_val APP_URL)
+  maintenance=$(env_val MAINTENANCE_MODE)
+  payments=$(env_val PAYMENTS_DISABLED)
+  pm2_state=$(pm2 jlist 2>/dev/null | php -r '
+    $list = json_decode(stream_get_contents(STDIN), true) ?: [];
+    foreach ($list as $p) {
+      if ($p["name"] === $argv[1]) {
+        $up = isset($p["pm2_env"]["pm_uptime"]) ? (int) ((microtime(true) * 1000 - $p["pm2_env"]["pm_uptime"]) / 60000) : 0;
+        printf("%s (seit %d Min., %d Neustarts)", $p["pm2_env"]["status"], $up, $p["pm2_env"]["restart_time"] ?? 0);
+        exit;
+      }
+    }
+    echo "nicht gefunden";' "$PM2_APP")
+  frontend=$(http_code "http://127.0.0.1:3000/")
+  workers=$(pgrep -fc "artisan queue:work" || true)
+  jobs=$(cd "$BACKEND" && php artisan tinker --execute='echo DB::table("jobs")->count()."/".DB::table("failed_jobs")->count();' 2>/dev/null | tail -1)
+  api=$(http_code "$site/api/games")
+
+  echo "Wartungsmodus:      $(on_off "$maintenance")"
+  echo "Zahlungen pausiert: $(on_off "$payments")"
+  echo "Frontend-Prozess:   $pm2_state"
+  echo "Webseite:           $([ "$frontend" = 200 ] && echo "OK" || echo "PROBLEM (HTTP $frontend)")"
+  echo "Schnittstelle/API:  $([ "$api" = 200 ] && echo "OK" || echo "PROBLEM (HTTP $api)")"
+  echo "E-Mail-Warteschl.:  $workers Worker, ${jobs%%/*} wartend, ${jobs##*/} fehlgeschlagen"
+  echo "Letztes Update:     $(git -C "$APP_DIR" log -1 --format='%cd' --date=format:'%d.%m.%Y %H:%M')"
+}
+
+case "$action" in
+  maintenance-on)
+    # Backend first, so nobody logs in between the two steps
+    set_backend_env MAINTENANCE_MODE true
+    set_frontend_env NUXT_PUBLIC_MAINTENANCE_MODE true
+    echo "✓ Wartungsmodus ist AN. Nur Admins koennen sich anmelden."
+    ;;
+  maintenance-off)
+    set_frontend_env NUXT_PUBLIC_MAINTENANCE_MODE false
+    set_backend_env MAINTENANCE_MODE false
+    echo "✓ Wartungsmodus ist AUS. Die Seite ist wieder fuer alle offen."
+    ;;
+  payments-off)
+    # Backend first, so no visible buy button leads nowhere
+    set_backend_env PAYMENTS_DISABLED true
+    set_frontend_env NUXT_PUBLIC_PAYMENTS_DISABLED true
+    echo "✓ Zahlungen sind PAUSIERT. Mitgliedschaften und Token koennen nicht gekauft werden."
+    ;;
+  payments-on)
+    set_backend_env PAYMENTS_DISABLED false
+    set_frontend_env NUXT_PUBLIC_PAYMENTS_DISABLED false
+    echo "✓ Zahlungen sind AKTIV. Mitgliedschaften und Token koennen wieder gekauft werden."
+    ;;
+  clear-cache)
+    # Same caches a deploy builds, rebuilt from scratch
+    (cd "$BACKEND" && php artisan optimize:clear >/dev/null && php artisan config:cache >/dev/null \
+      && php artisan route:cache >/dev/null && php artisan view:cache >/dev/null)
+    echo "✓ Cache geleert und neu aufgebaut."
+    ;;
+  restart)
+    pm2 restart "$PM2_APP" >/dev/null
+    (cd "$BACKEND" && php artisan queue:restart >/dev/null 2>&1 || true)
+    sleep 5
+    echo "✓ Neu gestartet. Aktueller Stand:"
+    echo
+    status
+    ;;
+  status)
+    status
+    ;;
+esac
+
+log OK

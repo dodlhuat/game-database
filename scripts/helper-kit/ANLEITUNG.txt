@@ -1,0 +1,70 @@
+AUA-WERKZEUG – ANLEITUNG
+========================
+
+Mit diesem Ordner kannst du die Webseite "Alle unsere Abenteuer" per Doppelklick
+in den Wartungsmodus schalten, Zahlungen pausieren und bei Problemen neu starten.
+Du musst dafür nichts installieren.
+
+
+EINMALIG EINRICHTEN (ca. 2 Minuten)
+-----------------------------------
+
+1. Die ZIP-Datei speichern, zum Beispiel im Ordner "Downloads".
+
+2. Mit der rechten Maustaste auf die ZIP-Datei klicken -> "Eigenschaften".
+   Ganz unten steht eventuell "Sicherheit: Die Datei stammt von einem anderen
+   Computer ...". Dort den Haken bei "Zulassen" setzen und "OK" klicken.
+   (Steht das nicht da, einfach weiter mit Schritt 3.)
+
+3. Wieder rechte Maustaste auf die ZIP-Datei -> "Alle extrahieren ...".
+   Als Ziel den Desktop wählen und "Extrahieren" klicken.
+   Auf dem Desktop liegt jetzt der Ordner "AUA-Werkzeug".
+
+4. Zum Testen im Ordner doppelt auf "Status anzeigen" klicken.
+   Es öffnet sich ein schwarzes Fenster und zeigt nach ein paar Sekunden,
+   wie es der Webseite geht. Fertig!
+
+Falls Windows meldet "Der Computer wurde durch Windows geschützt":
+auf "Weitere Informationen" klicken, dann auf "Trotzdem ausführen".
+Das kommt nur beim ersten Mal.
+
+
+DIE KNÖPFE
+----------
+
+Einfach doppelt auf die Datei klicken. Es öffnet sich ein Fenster, das sagt,
+ob es geklappt hat. Danach eine beliebige Taste drücken, um es zu schließen.
+
+  Status anzeigen        Zeigt, ob Wartungsmodus und Zahlungspause an sind und
+                         ob die Webseite läuft. Ändert nichts – kann man immer
+                         gefahrlos ausprobieren.
+
+  Wartungsmodus EIN      Die Webseite zeigt eine Wartungsseite. Nur Admins
+                         können sich noch anmelden, alle anderen werden
+                         abgemeldet.
+
+  Wartungsmodus AUS      Die Webseite ist wieder für alle offen.
+
+  Zahlungen PAUSIEREN    Niemand kann Mitglied werden oder Token kaufen.
+                         Anmelden, Registrieren und Ausleihen gehen weiter.
+
+  Zahlungen AKTIVIEREN   Mitgliedschaften und Token können wieder gekauft
+                         werden.
+
+  Neustart               Wenn die Webseite hängt oder nicht lädt. Dauert etwa
+                         10 Sekunden und zeigt danach den Status.
+
+  Cache leeren           Nur wenn __CONTACT__ darum bittet.
+
+
+WICHTIG
+-------
+
+* Die Datei "schluessel" ist dein persönlicher Zugang. Nicht löschen und nicht
+  weitergeben. Sie erlaubt nur die Aktionen oben, sonst nichts.
+* Den Ordner nicht direkt auf "C:\" legen, sondern auf dem Desktop oder in
+  "Dokumente" lassen – sonst lehnt Windows den Schlüssel ab.
+* Wenn etwas nicht klappt, steht das im Fenster. Bitte ein Foto davon an
+  __CONTACT__ schicken.
+* Laptop verloren oder neuer Computer? Kurz __CONTACT__ Bescheid geben, dann
+  wird der alte Zugang gesperrt und du bekommst einen neuen.
