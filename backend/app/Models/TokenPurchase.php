@@ -7,12 +7,17 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 /**
  * @property string $provider mollie | stripe (older payments)
  * @property string|null $provider_payment_id
  * @property string $status
  * @property int $price_cents
+ * @property int $user_id
+ * @property int $token_amount
+ * @property Carbon|null $captured_at
+ * @property Carbon|null $withdrawn_at
  * @property string $currency
  */
 class TokenPurchase extends Model
@@ -31,6 +36,7 @@ class TokenPurchase extends Model
         'status',
         'payload',
         'captured_at',
+        'withdrawn_at',
     ];
 
     protected function casts(): array
@@ -38,6 +44,7 @@ class TokenPurchase extends Model
         return [
             'payload' => 'array',
             'captured_at' => 'datetime',
+            'withdrawn_at' => 'datetime',
         ];
     }
 

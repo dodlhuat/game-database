@@ -16,6 +16,7 @@ interface User {
   bonus_tokens: number
   bonus_lots?: { remaining: number; expires_at: string }[]
   tokens_blocked: number
+  token_debt?: number
   membership_expires_at: string | null
   is_member: boolean
   email_verified_at: string | null

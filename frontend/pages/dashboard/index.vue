@@ -45,6 +45,9 @@
         <div v-if="auth.canBorrow" class="wallet">
           <span class="wallet__label">{{ $t('dashboard.tokens.available') }}</span>
           <span class="wallet__value">{{ auth.totalTokens }}</span>
+          <span v-if="tokenDebt > 0" class="wallet__debt">{{
+            $t('dashboard.tokens.debt', { n: tokenDebt })
+          }}</span>
           <span v-if="auth.bonusTokens > 0" class="wallet__bonus">{{
             $t('dashboard.tokens.bonus_note', {
               bonus: auth.bonusTokens,
@@ -264,7 +267,12 @@
             </p>
             <template v-else>
               <ul class="queue">
-                <li v-for="res in reservations" :key="res.id" class="queue__row">
+                <li
+                  v-for="res in reservations"
+                  :key="res.id"
+                  class="queue__row"
+                  :class="{ 'queue__row--held': res.held_until }"
+                >
                   <span class="queue__pos" :aria-label="$t('dashboard.table.position')"
                     ><small>#</small>{{ res.position }}</span
                   >
@@ -276,7 +284,10 @@
                       >{{ res.game?.title }}</NuxtLink
                     >
                     <span v-else class="queue__cta">{{ res.game?.title }}</span>
-                    <span class="queue__hint">{{ $t('dashboard.queue_hint') }}</span>
+                    <span v-if="res.held_until" class="queue__hint queue__hint--held">{{
+                      $t('dashboard.queue_held', { date: formatDate(res.held_until) })
+                    }}</span>
+                    <span v-else class="queue__hint">{{ $t('dashboard.queue_hint') }}</span>
                   </span>
                   <button class="action-btn action-btn--danger" @click="cancelReservation(res.id)">
                     {{ $t('dashboard.cancel_reservation') }}
@@ -855,6 +866,7 @@ function formatDate(iso: string | null | undefined) {
 const { renewCheckout, renewError, renewLoading, renew } = useMembershipRenewal()
 
 const paymentsPaused = usePaymentsPaused()
+const tokenDebt = computed(() => auth.user?.token_debt ?? 0)
 
 const canRenew = computed(() => {
   if (paymentsPaused.value) return false
@@ -1142,6 +1154,17 @@ $amber-ink: var(--amber-ink);
     @media (max-width: 760px) {
       align-self: center;
       justify-self: start;
+    }
+  }
+
+  // Offene Verspätungsgebühr: sperrt Ausleihen, bis neue Token sie decken
+  &__debt {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--error-text);
+    @media (max-width: 760px) {
+      grid-column: 1 / -1;
+      grid-row: 4;
     }
   }
 
@@ -1669,6 +1692,15 @@ $amber-ink: var(--amber-ink);
   &__hint {
     font-size: 0.75rem;
     color: var(--secondary-text);
+    &--held {
+      color: $amber-ink;
+      font-weight: 600;
+    }
+  }
+  // A copy is waiting for this member: the row lights up from the left edge
+  &__row--held {
+    background: linear-gradient(90deg, #{amber(14%)}, transparent 70%);
+    box-shadow: inset 3px 0 0 $amber;
   }
   @media (max-width: 420px) {
     &__row {

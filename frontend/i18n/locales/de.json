@@ -199,7 +199,8 @@
     "email_already_verified_title": "Bereits bestätigt",
     "email_already_verified_desc": "Deine E-Mail-Adresse wurde bereits bestätigt.",
     "email_invalid_link_title": "Link ungültig",
-    "email_invalid_link_desc": "Dieser Bestätigungslink ist ungültig oder abgelaufen. Bitte registriere dich erneut oder fordere einen neuen Link an."
+    "email_invalid_link_desc": "Dieser Bestätigungslink ist ungültig oder abgelaufen. Bitte registriere dich erneut oder fordere einen neuen Link an.",
+    "age_confirm": "Ich bin mindestens 18 Jahre alt."
   },
   "account": {
     "cancel": {
@@ -222,7 +223,8 @@
       "blocker_blocked_tokens": "Es sind noch Token als Kaution blockiert. Sie werden nach der Rückgabeprüfung frei.",
       "done": "Deine Mitgliedschaft wurde gekündigt. Eine Bestätigung ist per E-Mail unterwegs.",
       "done_refund": "Wir überweisen dir {amount} für {tokens} Token.",
-      "close": "Schließen"
+      "close": "Schließen",
+      "blocker_token_debt": "Es ist noch eine Verspätungsgebühr offen. Sie wird mit deinem nächsten Token-Guthaben verrechnet."
     },
     "settings": "Einstellungen",
     "my_account": "Mein Konto",
@@ -286,7 +288,8 @@
       "label": "Token",
       "charge": "Aufladen",
       "available": "Token verfügbar",
-      "bonus_note": "davon {bonus} Bonus (gültig bis {date})"
+      "bonus_note": "davon {bonus} Bonus (gültig bis {date})",
+      "debt": "{n} Token Verspätungsgebühr offen"
     },
     "table": {
       "position": "Position in Warteschlange",
@@ -337,7 +340,8 @@
       "today": "Heute fällig",
       "in_days": "Fällig in {n} Tag | Fällig in {n} Tagen",
       "overdue": "Seit {n} Tag überfällig | Seit {n} Tagen überfällig"
-    }
+    },
+    "queue_held": "Für dich zurückgelegt bis {date} – jetzt ausleihen!"
   },
   "pages": {
     "maintenance": {
@@ -551,7 +555,7 @@
       "cost_extension_label": "Verlängern",
       "cost_extension_hint": "Erste Verlängerung gratis, bis zu {max}-mal pro Ausleihe. Nicht möglich, wenn das Spiel reserviert ist",
       "cost_reservation_label": "Spiel reservieren",
-      "cost_reservation_hint": "Wird bei Stornierung nicht erstattet",
+      "cost_reservation_hint": "Wird bei Stornierung nicht erstattet. Ist das Spiel frei, liegt es {days} Tage für dich bereit",
       "cost_deposit_label": "Kaution",
       "cost_deposit_hint": "Wird bei Ausleihe gesperrt und nach Rückgabe freigegeben",
       "enough_for": "Reicht für",
@@ -577,7 +581,23 @@
       "tx_bonus_expire": "Bonus-Token verfallen",
       "tx_refund": "Rückerstattung",
       "tx_extension": "Verlängerung",
-      "tx_reservation": "Reservierung"
+      "tx_reservation": "Reservierung",
+      "cost_late_label": "Verspätung",
+      "cost_late_hint": "Pro angefangener Woche nach dem Rückgabedatum",
+      "tx_late_fee": "Verspätungsgebühr",
+      "tx_withdrawal": "Widerruf",
+      "debt_text": "Verspätungsgebühr offen: {n} Token. Bis sie beglichen ist, kannst du nichts ausleihen, reservieren oder verlängern. Neue Token und freigegebene Kautionen werden automatisch damit verrechnet.",
+      "withdraw_title": "Kauf widerrufen",
+      "withdraw_text": "Innerhalb von 14 Tagen kannst du einen Token-Kauf widerrufen, solange aus dem Paket noch kein Token verwendet wurde. Du bekommst den vollen Betrag auf dein ursprüngliches Zahlungsmittel zurück. Danach ist eine Erstattung nur über die Kündigung möglich.",
+      "withdraw_until": "Widerruf möglich bis {date}",
+      "withdraw_done": "Widerrufen am {date}",
+      "withdraw_btn": "Widerrufen",
+      "withdraw_block_used": "Bereits verwendet",
+      "withdraw_block_deposit": "Als Kaution blockiert",
+      "withdraw_block_period_over": "Frist abgelaufen",
+      "withdraw_block_not_withdrawable": "Nicht widerrufbar",
+      "withdraw_confirm_title": "Kauf widerrufen?",
+      "withdraw_confirm": "{amount} Token werden aus deinem Guthaben entfernt, {price} werden auf dein ursprüngliches Zahlungsmittel zurückerstattet."
     }
   },
   "admin": {
@@ -921,7 +941,11 @@
       "deposit_pct_very_good": "Kaution 'Sehr gut' (%)",
       "deposit_pct_very_good_hint": "Prozentsatz der Spielkaution für Kopien im Zustand 'Sehr gut'.",
       "deposit_pct_good": "Kaution 'Gut' (%)",
-      "deposit_pct_good_hint": "Prozentsatz der Spielkaution für Kopien im Zustand 'Gut'."
+      "deposit_pct_good_hint": "Prozentsatz der Spielkaution für Kopien im Zustand 'Gut'.",
+      "reservation_hold_days": "Reservierung zurückhalten (Tage)",
+      "reservation_hold_days_hint": "So lange liegt ein frei gewordenes Spiel für das erste Mitglied auf der Warteliste bereit. Danach geht es an das nächste.",
+      "late_fee_tokens": "Verspätungsgebühr (Token)",
+      "late_fee_tokens_hint": "Pro angefangener Woche nach dem Rückgabedatum. Reicht das Guthaben nicht, bleibt der Rest offen und sperrt das Ausleihen. 0 = keine Gebühr."
     },
     "emails": {
       "reset_title": "Auf Standard zurücksetzen?",
@@ -1225,12 +1249,12 @@
     "tag": "Über uns",
     "title": "Wer hinter AUA steckt",
     "team": {
-      "caption": "Das Team hinter AUA",
+      "caption": "Andi.Uschi.Alex.",
       "alt": "Drei Vereinsmitglieder von AUA sitzen lächelnd nebeneinander an einem Holztisch."
     },
     "pre-lead": "Drei Menschen, eine gemeinsame Leidenschaft und unzählige Abenteuer in Spieleschachteln.",
     "lead": "Was mit gemeinsamen Spieleabenden und der Begeisterung für Brettspiele begann, entwickelte sich zu einer Idee: Wir möchten unsere Leidenschaft mit anderen teilen und die vielfältige Welt der Gesellschaftsspiele für möglichst viele Menschen zugänglich machen.",
-    "post-lead": "So entstand AUA – Alle.Unsere.Abenteuer",
+    "post-lead": "So entstand AUA – Alle.Unsere.Abenteuer.",
     "facts": {
       "name_label": "Name",
       "name": "AUA-Alle.Unsere.Abenteuer – Verein zur Förderung des gemeinsamen Spielens",
@@ -1253,7 +1277,7 @@
       "library": "Spielvorstellungen und Empfehlungen: Rezensionen, Spielvorstellungen, Spielanleitungen und persönliche Spielerfahrungen auf unserer Homepage und unseren Social-Media-Kanälen.",
       "workshops": "Persönliche Spieleberatung: Wir unterstützen euch gerne bei der Auswahl passender Spiele, geben individuelle Empfehlungen, erklären Spiele und helfen euch bei Fragen zu Spielregeln und Spielabläufen.",
       "training": "Gemeinsame Spielerlebnisse: Gelegentliche Spieleveranstaltungen, Turniere und themenbezogene Spieletreffen für Kinder, Jugendliche und Erwachsene.",
-      "content": "Kooperationen und Vernetzung: Zusammenarbeit mit Spieleautor, Verlagen, Fachhandel, Vereinen sowie Bildungs- und Betreuungseinrichtungen.",
+      "content": "Kooperationen und Vernetzung: Zusammenarbeit mit Spieleautor:innen, Verlagen, Fachhandel, Vereinen sowie Bildungs- und Betreuungseinrichtungen.",
       "partners": "Spielen und Wissen: Perspektivisch möchten wir unser Angebot durch Workshops, Vorträge und Informationsveranstaltungen rund um das Thema Spielen erweitern."
     },
     "open": {

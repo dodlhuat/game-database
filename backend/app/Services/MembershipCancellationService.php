@@ -10,7 +10,10 @@ use Illuminate\Support\Facades\DB;
 
 class MembershipCancellationService
 {
-    public function __construct(private TokenWallet $wallet) {}
+    public function __construct(
+        private TokenWallet $wallet,
+        private ReservationQueue $queue,
+    ) {}
 
     /**
      * What a cancellation would look like right now. Only tokens that were
@@ -58,6 +61,10 @@ class MembershipCancellationService
             $blockers[] = 'blocked_tokens';
         }
 
+        if ($user->token_debt > 0) {
+            $blockers[] = 'token_debt';
+        }
+
         return $blockers;
     }
 
@@ -68,7 +75,7 @@ class MembershipCancellationService
      */
     public function cancel(User $user, array $data): MembershipCancellation
     {
-        return DB::transaction(function () use ($user, $data) {
+        $cancellation = DB::transaction(function () use ($user, $data) {
             /** @var User $locked */
             $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
 
@@ -107,5 +114,10 @@ class MembershipCancellationService
                 'status' => $hasRefund ? 'REQUESTED' : 'NO_REFUND',
             ]);
         });
+
+        // Open reservations end with the membership; held copies move on
+        $this->queue->removeAllFor($user);
+
+        return $cancellation;
     }
 }

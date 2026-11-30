@@ -154,6 +154,10 @@ Route::middleware(['auth:sanctum', 'maintenance', 'active'])->group(function () 
         Route::post('/membership/activate-full', [MembershipController::class, 'activateFullMembership']);
         Route::post('/tokens/checkout', [TokenController::class, 'checkout']);
     });
+    // Widerruf eines Token-Kaufs (gesetzliches Rücktrittsrecht) — bewusst nicht
+    // hinter 'payments': ein Widerruf muss auch bei pausierten Zahlungen gehen
+    Route::get('/tokens/purchases', [TokenController::class, 'purchases']);
+    Route::post('/tokens/purchases/{purchase}/withdraw', [TokenController::class, 'withdraw'])->whereNumber('purchase');
     // Rückkehr von der Mollie-Bezahlseite: Status abfragen und verbuchen
     Route::get('/payments/{kind}/{id}', [PaymentController::class, 'show'])
         ->whereIn('kind', ['tokens', 'membership'])->whereNumber('id');

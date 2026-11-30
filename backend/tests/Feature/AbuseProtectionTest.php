@@ -22,6 +22,7 @@ class AbuseProtectionTest extends TestCase
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'terms_accepted' => true,
+            'age_confirmed' => true,
             'form_loaded_at' => (int) (microtime(true) * 1000) - 5000,
         ], $overrides);
     }

@@ -58,6 +58,7 @@ class RegisterController extends Controller
             'newsletter_opt_in' => $request->boolean('newsletter_opt_in', false),
             'terms_accepted_at' => now(),
             'terms_version' => $latestTerms?->version,
+            'age_confirmed_at' => now(),
             'last_seen_at' => now(),
         ]);
 

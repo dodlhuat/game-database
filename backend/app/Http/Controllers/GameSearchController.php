@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\GameResource;
 use App\Models\Favorite;
 use App\Models\Game;
+use App\Services\ReservationQueue;
 use App\Services\SmartSearch\QueryParser;
 use App\Services\SmartSearch\SimilarityScorer;
 use App\Support\GameFilters;
@@ -16,6 +17,7 @@ class GameSearchController extends Controller
     public function __construct(
         private readonly QueryParser $parser,
         private readonly SimilarityScorer $scorer,
+        private readonly ReservationQueue $queue,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -98,6 +100,8 @@ class GameSearchController extends Controller
                 $meta = ['intent' => 'FULLTEXT'];
                 break;
         }
+
+        $this->queue->applyHolds(collect($games), $userId);
 
         if ($userId) {
             $favoritedIds = Favorite::where('user_id', $userId)->pluck('game_id')->flip();

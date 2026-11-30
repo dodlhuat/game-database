@@ -77,6 +77,18 @@
         <p v-if="errors.terms_accepted" class="error-text" role="alert">
           {{ errors.terms_accepted }}
         </p>
+
+        <input
+          id="age-confirmed"
+          v-model="form.age_confirmed"
+          type="checkbox"
+          class="styled-checkbox"
+          required
+        />
+        <label for="age-confirmed">{{ $t('auth.age_confirm') }}</label>
+        <p v-if="errors.age_confirmed" class="error-text" role="alert">
+          {{ errors.age_confirmed }}
+        </p>
       </div>
 
       <div v-if="serverError" class="alert alert-error" role="alert">{{ serverError }}</div>
@@ -162,6 +174,7 @@ const form = reactive({
   password_confirmation: '',
   newsletter_opt_in: false,
   terms_accepted: false,
+  age_confirmed: false,
   website: '',
   form_loaded_at: formLoadedAt,
 })
@@ -172,6 +185,7 @@ const errors = reactive({
   password: '',
   password_confirmation: '',
   terms_accepted: '',
+  age_confirmed: '',
 })
 
 async function submit() {

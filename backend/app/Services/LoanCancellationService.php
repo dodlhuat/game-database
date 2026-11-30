@@ -6,11 +6,9 @@ use App\Models\Copy;
 use App\Models\Game;
 use App\Models\Loan;
 use App\Models\PackageLoan;
-use App\Models\Reservation;
 use App\Models\TokenTransaction;
 use App\Models\User;
 use App\Notifications\LoanCancelledNoShow;
-use App\Notifications\ReservationAvailable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -23,7 +21,10 @@ use Throwable;
  */
 class LoanCancellationService
 {
-    public function __construct(private TokenWallet $wallet) {}
+    public function __construct(
+        private TokenWallet $wallet,
+        private ReservationQueue $queue,
+    ) {}
 
     public function cancelLoan(Loan $loan): Loan
     {
@@ -126,15 +127,16 @@ class LoanCancellationService
      */
     private function notify(?User $member, Loan|PackageLoan $booking, Collection $games): void
     {
+        // Refund and released deposit may cover an open late fee
+        if ($member) {
+            $this->wallet->settleDebt($member);
+        }
+
         try {
             $member?->notify(new LoanCancelledNoShow($booking));
 
             foreach ($games as $game) {
-                $reservation = Reservation::where('game_id', $game->id)->orderBy('position')->first();
-                if ($reservation?->user) {
-                    $reservation->update(['notified_at' => now()]);
-                    $reservation->user->notify(new ReservationAvailable($game));
-                }
+                $this->queue->fill($game->id);
             }
         } catch (Throwable $e) {
             report($e);

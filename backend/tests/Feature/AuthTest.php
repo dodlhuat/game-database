@@ -19,6 +19,7 @@ class AuthTest extends TestCase
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'terms_accepted' => true,
+            'age_confirmed' => true,
             'form_loaded_at' => (int) (microtime(true) * 1000) - 4000,
         ], $overrides);
     }
@@ -31,6 +32,17 @@ class AuthTest extends TestCase
 
         $response->assertStatus(201);
         $this->assertDatabaseHas('users', ['email' => 'test@example.com']);
+    }
+
+    public function test_register_requires_the_age_confirmation_and_records_it(): void
+    {
+        $this->postJson('/api/auth/register', $this->registerPayload(['age_confirmed' => false]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('age_confirmed');
+
+        $this->postJson('/api/auth/register', $this->registerPayload(['email' => 'adult@example.com']))
+            ->assertCreated();
+        $this->assertNotNull(User::where('email', 'adult@example.com')->value('age_confirmed_at'));
     }
 
     public function test_register_requires_unique_email(): void

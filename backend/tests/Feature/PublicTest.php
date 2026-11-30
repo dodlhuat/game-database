@@ -134,24 +134,28 @@ class PublicTest extends TestCase
             ->assertJsonStructure(['version', 'content']);
     }
 
-    public function test_latest_terms_describe_the_new_pricing_model(): void
+    public function test_latest_terms_describe_the_pricing_model(): void
     {
         $content = $this->getJson('/api/terms')->assertOk()->json('content');
 
-        $this->assertStringContainsString('klein 3 Token, mittel 6 Token, groß 10 Token', $content);
+        $this->assertStringContainsString('kleines Spiel: 3 Token', $content);
+        $this->assertStringContainsString('großes Spiel: 10 Token', $content);
         $this->assertStringContainsString('erste Verlängerung ist kostenlos', $content);
         $this->assertStringNotContainsString('Zusätzlich zu den Token nach §5', $content);
     }
 
-    public function test_latest_terms_cover_membership_fee_bonus_tokens_and_cancellation(): void
+    public function test_latest_terms_cover_membership_tokens_cancellation_and_withdrawal(): void
     {
-        $content = $this->getJson('/api/terms')->assertOk()->assertJsonPath('version', '1.3')->json('content');
+        $content = $this->getJson('/api/terms')->assertOk()->assertJsonPath('version', '1.4')->json('content');
 
         $this->assertStringContainsString('24,00 €', $content);
-        $this->assertStringContainsString('Bonus-Token', $content);
-        $this->assertStringContainsString('12 Monate nach der Gutschrift', $content);
-        $this->assertStringContainsString('Bearbeitungsgebühr von 2,00 €', $content);
-        $this->assertStringContainsString('30 Tage nach dem Kauf', $content);
+        $this->assertStringContainsString('ab 18 Jahren', $content);
+        $this->assertStringContainsString('zwölf Monate nach ihrer Gutschrift', $content);
+        $this->assertStringContainsString('Bearbeitungsgebühr von derzeit 2,00 €', $content);
+        $this->assertStringContainsString('mindestens 30 Tage zurückliegt', $content);
+        $this->assertStringContainsString('3 Token pro angefangener Woche', $content);
+        $this->assertStringContainsString('7 Tage für dieses Mitglied zurückgehalten', $content);
+        $this->assertStringContainsString('innerhalb von 14 Tagen ab dem Kauf', $content);
         $this->assertStringContainsString('Vereinsstatuten', $content);
     }
 

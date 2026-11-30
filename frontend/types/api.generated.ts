@@ -212,6 +212,38 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/admin/duplicate-payments': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations['duplicatePayment.index']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/admin/duplicate-payments/{payment}/refunded': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch: operations['duplicatePayment.markRefunded']
+    trace?: never
+  }
   '/admin/email-logs': {
     parameters: {
       query?: never
@@ -1011,6 +1043,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/newsletter/unsubscribe/{user}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post: operations['newsletter.unsubscribe']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/packages': {
     parameters: {
       query?: never
@@ -1677,6 +1725,43 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/tokens/purchases': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The member's completed token purchases of the withdrawal period, with
+     *     whether each can still be withdrawn and until when
+     */
+    get: operations['token.purchases']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/tokens/purchases/{purchase}/withdraw': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Withdraws a token purchase: tokens out, full price back via Mollie */
+    post: operations['token.withdraw']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/token-transactions': {
     parameters: {
       query?: never
@@ -1735,7 +1820,12 @@ export interface paths {
     get: operations['user.show']
     put: operations['user.update']
     post?: never
-    delete?: never
+    /**
+     * Soft-deletes a suspended or rejected user: gone from every list, login
+     *     and mailing, restorable for AnonymizeDeletedAccounts::GRACE_DAYS days.
+     *     Not while games are still out — they have to come back first
+     */
+    delete: operations['user.destroy']
     options?: never
     head?: never
     patch?: never
@@ -1789,6 +1879,40 @@ export interface paths {
     patch: operations['user.suspend']
     trace?: never
   }
+  '/admin/users/{user}/unsuspend': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /** Lifts a suspension. Anonymized accounts have no data left to come back to */
+    patch: operations['user.unsuspend']
+    trace?: never
+  }
+  '/admin/users/{user}/restore': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /** Brings a deleted user back, still suspended: unlocking stays a separate decision */
+    patch: operations['user.restore']
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -1823,7 +1947,7 @@ export interface components {
         title: string
       }
       /** @enum {string} */
-      condition: 'NEW' | 'VERY_GOOD' | 'GOOD' | 'WORN' | 'DAMAGED' | 'LOCKED' | 'REVIEW'
+      condition: 'NEW' | 'VERY_GOOD' | 'GOOD' | 'DAMAGED' | 'LOCKED' | 'REVIEW'
       borrow_count: number
       qr_code: string | null
       owner?: string | null
@@ -1906,6 +2030,8 @@ export interface components {
        * @description Maximum file size: 5120 kilobytes.
        */
       image?: string | null
+      /** @description "Remove image" in the admin form (ignored when a new image comes along) */
+      remove_image?: boolean
     }
     /** EventResource */
     EventResource: {
@@ -2049,6 +2175,7 @@ export interface components {
       return_condition: string | null
       deposit_tokens: number
       status: string
+      /** @description overdue from the day after the due date, like loans:mark-overdue */
       is_overdue: boolean
       /** Format: date-time */
       overdue_reminder_sent_at: string | null
@@ -2079,6 +2206,8 @@ export interface components {
       package_loan_cost: number
       extension_cost: number
       reservation_cost: number
+      late_fee_tokens: number
+      reservation_hold_days: number
       condition_very_good_after: number
       condition_good_after: number
       deposit_pct_very_good: number
@@ -2157,6 +2286,7 @@ export interface components {
       /** Format: date-time */
       returned_at: string | null
       status: string
+      /** @description overdue from the day after the due date, like loans:mark-overdue */
       is_overdue: boolean
       loans?: (components['schemas']['LoanResource'] & Record<string, never>)[]
       /** Format: date-time */
@@ -2231,6 +2361,11 @@ export interface components {
       newsletter_opt_in?: boolean
       /** @enum {unknown} */
       terms_accepted: 'yes' | 'on' | '1' | 1 | 'true' | true
+      /**
+       * @description Terms § 1: registering and borrowing require the age of 18
+       * @enum {unknown}
+       */
+      age_confirmed: 'yes' | 'on' | '1' | 1 | 'true' | true
       /** @description Honeypot, checked silently in RegisterController. */
       website?: string | null
       form_loaded_at: number
@@ -2244,6 +2379,8 @@ export interface components {
       position: number
       /** Format: date-time */
       notified_at: string | null
+      /** @description A free copy is held for this member until then (terms § 6) */
+      held_until: string | null
       /** Format: date-time */
       created_at: string | null
     }
@@ -2380,6 +2517,8 @@ export interface components {
           }[]
         | string[]
       tokens_blocked: number
+      /** @description Unpaid late fee; blocks borrowing, reserving and extending */
+      token_debt: number
       /** Format: date-time */
       membership_expires_at: string | null
       is_member: boolean
@@ -2387,6 +2526,10 @@ export interface components {
       email_verified_at: string | null
       /** Format: date-time */
       created_at: string | null
+      /** Format: date-time */
+      deleted_at: string | null
+      /** Format: date-time */
+      anonymized_at: string | null
     }
   }
   responses: {
@@ -2790,7 +2933,7 @@ export interface operations {
       content: {
         'application/json': {
           /** @enum {string|null} */
-          condition?: 'NEW' | 'VERY_GOOD' | 'GOOD' | 'WORN' | null
+          condition?: 'NEW' | 'VERY_GOOD' | 'GOOD' | null
         }
       }
     }
@@ -2906,28 +3049,12 @@ export interface operations {
         }
         content: {
           'application/json': {
-            current_page: number
             data: components['schemas']['DamageReport'][]
-            first_page_url: string | null
-            from: number | null
-            last_page_url: string | null
-            last_page: number
-            /** @description Generated paginator links. */
-            links: {
-              url: string | null
-              label: string
-              active: boolean
-            }[]
-            next_page_url: string | null
-            /** @description Base path for paginator generated URLs. */
-            path: string | null
-            /** @description Number of items shown per page. */
-            per_page: number
-            prev_page_url: string | null
-            /** @description Number of the last item in the slice. */
-            to: number | null
-            /** @description Total number of items being paginated. */
-            total: number
+            meta: {
+              current_page: number
+              last_page: number
+              total: number
+            }
           }
         }
       }
@@ -3030,6 +3157,79 @@ export interface operations {
       }
       401: components['responses']['AuthenticationException']
       422: components['responses']['ValidationException']
+    }
+  }
+  'duplicatePayment.index': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            data: {
+              id: number
+              user: {
+                id: string
+                name: string
+                email: string
+              } | null
+              type: string
+              price_cents: number
+              currency: string
+              provider_payment_id: string | null
+              /** Format: date-time */
+              paid_at: string | null
+            }[]
+          }
+        }
+      }
+      401: components['responses']['AuthenticationException']
+    }
+  }
+  'duplicatePayment.markRefunded': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The payment ID */
+        payment: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @constant */
+            message: 'Als erstattet markiert.'
+          }
+        }
+      }
+      401: components['responses']['AuthenticationException']
+      404: components['responses']['ModelNotFoundException']
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @constant */
+            message: 'Diese Zahlung wartet nicht auf eine Erstattung.'
+          }
+        }
+      }
     }
   }
   'emailLog.index': {
@@ -3531,11 +3731,7 @@ export interface operations {
   }
   'game.index': {
     parameters: {
-      query?: {
-        players?: number
-        language?: number
-        available?: boolean
-      }
+      query?: never
       header?: never
       path?: never
       cookie?: never
@@ -4006,39 +4202,14 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': {
-            data: components['schemas']['LoanResource'] & Record<string, never>
-          }
+          'application/json':
+            | Record<string, never>
+            | {
+                data: components['schemas']['LoanResource']
+              }
         }
       }
       401: components['responses']['AuthenticationException']
-      402: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            message: string
-            /** @constant */
-            reason: 'insufficient_tokens'
-            borrow_cost: number
-            deposit: number
-          }
-        }
-      }
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            /** @constant */
-            message: 'Eine aktive Mitgliedschaft ist erforderlich um Spiele auszuleihen.'
-            /** @constant */
-            reason: 'membership_required'
-          }
-        }
-      }
       404: components['responses']['ModelNotFoundException']
       422: components['responses']['ValidationException']
     }
@@ -4386,6 +4557,9 @@ export interface operations {
           package_loan_cost: number
           extension_cost: number
           reservation_cost: number
+          /** @description Optional, so older admin clients that do not send them keep working */
+          late_fee_tokens?: number
+          reservation_hold_days?: number
           condition_very_good_after: number
           condition_good_after: number
           deposit_pct_very_good: number
@@ -4729,25 +4903,11 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': {
-            checkoutUrl: string
-            id: number
-          }
+          'application/json': Record<string, never>
         }
       }
       401: components['responses']['AuthenticationException']
       422: components['responses']['ValidationException']
-      502: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            /** @constant */
-            message: 'Zahlung konnte nicht vorbereitet werden.'
-          }
-        }
-      }
     }
   }
   'membership.activateFullMembership': {
@@ -4811,7 +4971,7 @@ export interface operations {
             fee_cents: unknown
             refund_cents: number
             non_refundable_tokens: unknown
-            blockers: ('open_loans' | 'blocked_tokens')[]
+            blockers: ('open_loans' | 'blocked_tokens' | 'token_debt')[]
           }
         }
       }
@@ -5053,6 +5213,55 @@ export interface operations {
       422: components['responses']['ValidationException']
     }
   }
+  'newsletter.unsubscribe': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        user: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @constant */
+            message: 'Du bekommst keinen Newsletter mehr.'
+          }
+        }
+      }
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @constant */
+            message: 'Dieser Abmeldelink ist ungültig.'
+            /** @constant */
+            reason: 'invalid_link'
+          }
+        }
+      }
+      /** @description Too many requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @description Error overview. */
+            message: string
+          }
+        }
+      }
+    }
+  }
   'package.index': {
     parameters: {
       query?: never
@@ -5246,6 +5455,19 @@ export interface operations {
       }
       401: components['responses']['AuthenticationException']
       404: components['responses']['ModelNotFoundException']
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @constant */
+            message: 'Dieses Paket wurde schon ausgeliehen und kann deshalb nicht gelöscht werden. Deaktiviere es stattdessen.'
+            /** @constant */
+            reason: 'has_loans'
+          }
+        }
+      }
     }
   }
   'packageLoan.index': {
@@ -5321,52 +5543,15 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': {
-            data: components['schemas']['PackageLoanResource'] & Record<string, never>
-          }
+          'application/json':
+            | Record<string, never>
+            | {
+                data: components['schemas']['PackageLoanResource']
+              }
         }
       }
       401: components['responses']['AuthenticationException']
-      402: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            message: string
-            /** @constant */
-            reason: 'insufficient_tokens'
-            borrow_cost: number
-            deposit: number
-          }
-        }
-      }
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            /** @constant */
-            message: 'Eine aktive Mitgliedschaft ist erforderlich um Pakete auszuleihen.'
-            /** @constant */
-            reason: 'membership_required'
-          }
-        }
-      }
       404: components['responses']['ModelNotFoundException']
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            message: string
-            /** @constant */
-            reason: 'package_unavailable'
-          }
-        }
-      }
       422: components['responses']['ValidationException']
     }
   }
@@ -5555,7 +5740,7 @@ export interface operations {
         content: {
           'application/json': {
             /** @enum {string} */
-            status: 'paid' | 'failed' | 'refunded' | 'pending'
+            status: 'paid' | 'failed' | 'refunded' | 'duplicate' | 'pending'
             message:
               | string
               | (
@@ -5564,6 +5749,7 @@ export interface operations {
                   | 'Die Zahlung wurde abgebrochen oder ist fehlgeschlagen. Es wurde nichts abgebucht.'
                   | 'Diese Zahlung wurde erstattet.'
                   | 'Deine Zahlung wird noch geprüft.'
+                  | 'Deine Mitgliedschaft war zu diesem Zeitpunkt schon bezahlt – du hast doppelt gezahlt. Wir erstatten dir diesen Betrag in den nächsten Tagen, an deiner Mitgliedschaft ändert sich nichts.'
                 )
             user: components['schemas']['UserResource']
           }
@@ -6172,38 +6358,14 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': {
-            data: components['schemas']['ReservationResource'] & Record<string, never>
-          }
+          'application/json':
+            | Record<string, never>
+            | {
+                data: components['schemas']['ReservationResource']
+              }
         }
       }
       401: components['responses']['AuthenticationException']
-      402: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            message: string
-            /** @constant */
-            reason: 'insufficient_tokens'
-            reservation_cost: number
-          }
-        }
-      }
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            /** @constant */
-            message: 'Eine aktive Mitgliedschaft ist erforderlich um Spiele zu reservieren.'
-            /** @constant */
-            reason: 'membership_required'
-          }
-        }
-      }
       422: components['responses']['ValidationException']
     }
   }
@@ -6805,6 +6967,101 @@ export interface operations {
       }
     }
   }
+  'token.purchases': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            data: {
+              id: number
+              token_amount: number
+              price_cents: number
+              currency: string
+              purchased_at: string | null
+              withdrawn_at: string | null
+              withdrawable_until: null
+              /** @enum {string|null} */
+              block_reason: 'deposit' | 'used' | 'period_over' | 'not_withdrawable' | null
+            }[]
+          }
+        }
+      }
+      401: components['responses']['AuthenticationException']
+    }
+  }
+  'token.withdraw': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The purchase ID */
+        purchase: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @constant */
+            message: 'Kauf widerrufen. Der Betrag wird auf dein ursprüngliches Zahlungsmittel zurückerstattet.'
+            user: components['schemas']['UserResource']
+          }
+        }
+      }
+      401: components['responses']['AuthenticationException']
+      404: components['responses']['ModelNotFoundException']
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json':
+            | {
+                message: string
+                reason: string
+              }
+            | {
+                message:
+                  | string
+                  | (
+                      | 'Token aus diesem Paket sind gerade als Kaution blockiert. Ein Widerruf ist nach der Rückgabeprüfung möglich.'
+                      | 'Aus diesem Paket wurden bereits Token verwendet. Eine Erstattung ist nur über die Kündigung möglich.'
+                      | 'Die Widerrufsfrist für diesen Kauf ist abgelaufen.'
+                      | 'Dieser Kauf kann nicht widerrufen werden.'
+                    )
+                /** @enum {string|null} */
+                reason: 'deposit' | 'used' | 'period_over' | 'not_withdrawable' | null
+              }
+        }
+      }
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @constant */
+            message: 'Die Erstattung konnte gerade nicht veranlasst werden. Bitte versuche es später erneut.'
+          }
+        }
+      }
+    }
+  }
   'tokenTransaction.index': {
     parameters: {
       query?: never
@@ -6907,7 +7164,9 @@ export interface operations {
   }
   'user.index': {
     parameters: {
-      query?: never
+      query?: {
+        deleted?: boolean
+      }
       header?: never
       path?: never
       cookie?: never
@@ -7056,6 +7315,53 @@ export interface operations {
       422: components['responses']['ValidationException']
     }
   }
+  'user.destroy': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The user ID */
+        user: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @constant */
+            message: 'Konto gelöscht.'
+          }
+        }
+      }
+      401: components['responses']['AuthenticationException']
+      404: components['responses']['ModelNotFoundException']
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json':
+            | {
+                /** @constant */
+                message: 'Dieses Konto hat noch laufende Ausleihen. Sie müssen zuerst zurückgegeben werden.'
+                /** @constant */
+                reason: 'has_loans'
+              }
+            | {
+                /** @constant */
+                message: 'Nur gesperrte oder abgelehnte Konten können gelöscht werden.'
+                /** @constant */
+                reason: 'not_blocked'
+              }
+        }
+      }
+    }
+  }
   'user.approve': {
     parameters: {
       query?: never
@@ -7145,6 +7451,98 @@ export interface operations {
       }
       401: components['responses']['AuthenticationException']
       404: components['responses']['ModelNotFoundException']
+    }
+  }
+  'user.unsuspend': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The user ID */
+        user: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @constant */
+            message: 'Mitglied entsperrt.'
+            user: components['schemas']['UserResource']
+          }
+        }
+      }
+      401: components['responses']['AuthenticationException']
+      404: components['responses']['ModelNotFoundException']
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json':
+            | {
+                /** @constant */
+                message: 'Anonymisierte Konten können nicht entsperrt werden.'
+                /** @constant */
+                reason: 'anonymized'
+              }
+            | {
+                /** @constant */
+                message: 'Dieses Konto ist nicht gesperrt.'
+              }
+        }
+      }
+    }
+  }
+  'user.restore': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The user ID */
+        user: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @constant */
+            message: 'Konto wiederhergestellt.'
+            user: components['schemas']['UserResource']
+          }
+        }
+      }
+      401: components['responses']['AuthenticationException']
+      404: components['responses']['ModelNotFoundException']
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json':
+            | {
+                /** @constant */
+                message: 'Dieses Konto wurde bereits anonymisiert und kann nicht wiederhergestellt werden.'
+                /** @constant */
+                reason: 'anonymized'
+              }
+            | {
+                /** @constant */
+                message: 'Dieses Konto ist nicht gelöscht.'
+              }
+        }
+      }
     }
   }
 }

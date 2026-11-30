@@ -89,7 +89,7 @@ describe('/about', () => {
     // fixed size, so nothing jumps while it loads
     expect(img.attributes('width')).toBe('640')
     expect(img.attributes('height')).toBe('800')
-    expect(wrapper.find('.team-photo figcaption').text()).toBe('Das Team hinter AUA')
+    expect(wrapper.find('.team-photo figcaption').text()).toBe('Andi.Uschi.Alex.')
   })
 })
 

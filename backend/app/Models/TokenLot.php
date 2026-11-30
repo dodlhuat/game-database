@@ -13,6 +13,7 @@ class TokenLot extends Model
 
     protected $fillable = [
         'user_id',
+        'token_purchase_id',
         'kind',
         'source',
         'amount',

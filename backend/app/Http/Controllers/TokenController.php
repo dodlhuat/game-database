@@ -2,17 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\UserResource;
 use App\Models\TokenPurchase;
 use App\Models\User;
 use App\Services\PaymentService;
+use App\Services\TokenWithdrawal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use RuntimeException;
 use Throwable;
 
 class TokenController extends Controller
 {
-    public function __construct(private PaymentService $payments) {}
+    public function __construct(
+        private PaymentService $payments,
+        private TokenWithdrawal $withdrawals,
+    ) {}
 
     /**
      * Public price list for the token packages — token amount + price, read
@@ -77,5 +83,72 @@ class TokenController extends Controller
         }
 
         return response()->json(['checkoutUrl' => $checkoutUrl, 'id' => $purchase->id]);
+    }
+
+    /**
+     * The member's completed token purchases of the withdrawal period, with
+     * whether each can still be withdrawn and until when.
+     */
+    public function purchases(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $purchases = TokenPurchase::where('user_id', $user->id)
+            ->whereIn('status', ['COMPLETED', 'REFUNDED'])
+            ->where('captured_at', '>=', now()->subDays(config()->integer('membership.withdrawal_days') + 1))
+            ->orderByDesc('captured_at')
+            ->get();
+
+        return response()->json(['data' => $purchases->map(fn (TokenPurchase $p) => [
+            'id' => $p->id,
+            'token_amount' => $p->token_amount,
+            'price_cents' => $p->price_cents,
+            'currency' => $p->currency,
+            'purchased_at' => $p->captured_at?->toIso8601String(),
+            'withdrawn_at' => $p->withdrawn_at?->toIso8601String(),
+            'withdrawable_until' => $this->withdrawals->deadline($p)?->toIso8601String(),
+            'block_reason' => $this->withdrawals->blockReason($p, $user),
+        ])->values()]);
+    }
+
+    /** Withdraws a token purchase: tokens out, full price back via Mollie. */
+    public function withdraw(Request $request, TokenPurchase $purchase): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if ($purchase->user_id !== $user->id) {
+            return response()->json(['message' => 'Kauf nicht gefunden.'], 404);
+        }
+
+        $messages = [
+            TokenWithdrawal::BLOCK_PERIOD_OVER => 'Die Widerrufsfrist für diesen Kauf ist abgelaufen.',
+            TokenWithdrawal::BLOCK_USED => 'Aus diesem Paket wurden bereits Token verwendet. Eine Erstattung ist nur über die Kündigung möglich.',
+            TokenWithdrawal::BLOCK_DEPOSIT => 'Token aus diesem Paket sind gerade als Kaution blockiert. Ein Widerruf ist nach der Rückgabeprüfung möglich.',
+            TokenWithdrawal::BLOCK_NOT_WITHDRAWABLE => 'Dieser Kauf kann nicht widerrufen werden.',
+        ];
+
+        $reason = $this->withdrawals->blockReason($purchase, $user);
+        if ($reason !== null) {
+            return response()->json(['message' => $messages[$reason], 'reason' => $reason], 422);
+        }
+
+        try {
+            $this->withdrawals->withdraw($purchase, $user);
+        } catch (RuntimeException $e) {
+            if (isset($messages[$e->getMessage()])) {
+                return response()->json(['message' => $messages[$e->getMessage()], 'reason' => $e->getMessage()], 422);
+            }
+            report($e);
+
+            return response()->json(['message' => 'Die Erstattung konnte gerade nicht veranlasst werden. Bitte versuche es später erneut.'], 502);
+        }
+
+        $user->refresh();
+
+        return response()->json([
+            'message' => 'Kauf widerrufen. Der Betrag wird auf dein ursprüngliches Zahlungsmittel zurückerstattet.',
+            'user' => new UserResource($user),
+        ]);
     }
 }

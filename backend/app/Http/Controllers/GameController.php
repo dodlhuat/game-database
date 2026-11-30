@@ -6,6 +6,7 @@ use App\Http\Resources\GameResource;
 use App\Models\Favorite;
 use App\Models\Game;
 use App\Models\Loan;
+use App\Services\ReservationQueue;
 use App\Support\GameFilters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class GameController extends Controller
 {
+    public function __construct(private ReservationQueue $queue) {}
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $userId = auth('sanctum')->id();
@@ -40,6 +43,9 @@ class GameController extends Controller
                 $sort === 'created_at' ? 'desc' : 'asc',
             )
             ->paginate(24);
+
+        // Copies held for someone on the waiting list are not available to others
+        $this->queue->applyHolds($games->getCollection(), $userId);
 
         // is_favorited Flag für eingeloggte User
         if ($userId) {
@@ -69,6 +75,8 @@ class GameController extends Controller
             $q->whereNotIn('condition', ['LOCKED', 'REVIEW', 'DAMAGED'])
                 ->whereDoesntHave('activeLoans');
         }]);
+
+        $this->queue->applyHolds(collect([$game]), $userId);
 
         // Kopien mit Verfügbarkeitsstatus
         $game->load(['copies' => function ($q) {

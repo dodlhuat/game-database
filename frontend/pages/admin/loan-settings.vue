@@ -164,6 +164,34 @@
                   />
                   <p class="form-hint">{{ $t('admin.loan_settings.reservation_cost_hint') }}</p>
                 </div>
+                <div class="form-field">
+                  <label class="form-label">{{
+                    $t('admin.loan_settings.reservation_hold_days')
+                  }}</label>
+                  <input
+                    v-model.number="form.reservation_hold_days"
+                    class="form-input"
+                    type="number"
+                    min="1"
+                    max="60"
+                    required
+                  />
+                  <p class="form-hint">
+                    {{ $t('admin.loan_settings.reservation_hold_days_hint') }}
+                  </p>
+                </div>
+                <div class="form-field">
+                  <label class="form-label">{{ $t('admin.loan_settings.late_fee_tokens') }}</label>
+                  <input
+                    v-model.number="form.late_fee_tokens"
+                    class="form-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    required
+                  />
+                  <p class="form-hint">{{ $t('admin.loan_settings.late_fee_tokens_hint') }}</p>
+                </div>
               </div>
 
               <div class="settings-section-title">
@@ -298,6 +326,8 @@ const form = ref<LoanSettings>({
   package_loan_cost: 3,
   extension_cost: 2,
   reservation_cost: 1,
+  late_fee_tokens: 3,
+  reservation_hold_days: 7,
   condition_very_good_after: 5,
   condition_good_after: 50,
   deposit_pct_very_good: 90,
@@ -345,6 +375,8 @@ onMounted(async () => {
       package_loan_cost: data.package_loan_cost,
       extension_cost: data.extension_cost,
       reservation_cost: data.reservation_cost,
+      late_fee_tokens: data.late_fee_tokens ?? 3,
+      reservation_hold_days: data.reservation_hold_days ?? 7,
       condition_very_good_after: data.condition_very_good_after ?? 5,
       condition_good_after: data.condition_good_after ?? 50,
       deposit_pct_very_good: data.deposit_pct_very_good ?? 90,
@@ -377,6 +409,8 @@ async function save() {
       package_loan_cost: data.package_loan_cost,
       extension_cost: data.extension_cost,
       reservation_cost: data.reservation_cost,
+      late_fee_tokens: data.late_fee_tokens ?? 3,
+      reservation_hold_days: data.reservation_hold_days ?? 7,
       condition_very_good_after: data.condition_very_good_after ?? 5,
       condition_good_after: data.condition_good_after ?? 50,
       deposit_pct_very_good: data.deposit_pct_very_good ?? 90,

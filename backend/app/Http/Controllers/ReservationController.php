@@ -8,6 +8,7 @@ use App\Models\LoanSetting;
 use App\Models\Reservation;
 use App\Models\TokenTransaction;
 use App\Models\User;
+use App\Services\ReservationQueue;
 use App\Services\TokenWallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,10 @@ use Illuminate\Support\Facades\DB;
 
 class ReservationController extends Controller
 {
-    public function __construct(private TokenWallet $wallet) {}
+    public function __construct(
+        private TokenWallet $wallet,
+        private ReservationQueue $queue,
+    ) {}
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -45,6 +49,9 @@ class ReservationController extends Controller
                 'message' => 'Eine aktive Mitgliedschaft ist erforderlich um Spiele zu reservieren.',
                 'reason' => 'membership_required',
             ], 403);
+        }
+        if ($blocked = $this->tokenDebtResponse($user)) {
+            return $blocked;
         }
 
         // The fee is charged once and not refunded when the reservation is cancelled.
@@ -102,12 +109,10 @@ class ReservationController extends Controller
             return response()->json(['message' => 'Keine Berechtigung.'], 403);
         }
 
-        // Positionen der Nachfolger verringern
-        Reservation::where('game_id', $reservation->game_id)
-            ->where('position', '>', $reservation->position)
-            ->decrement('position');
-
-        $reservation->delete();
+        $gameId = $reservation->game_id;
+        $this->queue->remove($reservation);
+        // A copy held for this member goes to the next one in line
+        $this->queue->fill($gameId);
 
         return response()->json(['message' => 'Reservierung entfernt.']);
     }

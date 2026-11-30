@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Notifications\LoanConfirmation;
 use App\Services\LoanReturnService;
 use App\Services\PickupScheduler;
+use App\Services\ReservationQueue;
 use App\Services\ReturnPlaces;
 use App\Services\TokenWallet;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +30,7 @@ class LoanController extends Controller
         private LoanReturnService $returns,
         private PickupScheduler $pickups,
         private ReturnPlaces $returnPlaces,
+        private ReservationQueue $queue,
     ) {}
 
     public function index(Request $request): AnonymousResourceCollection
@@ -53,6 +55,9 @@ class LoanController extends Controller
                 'message' => 'Eine aktive Mitgliedschaft ist erforderlich um Spiele auszuleihen.',
                 'reason' => 'membership_required',
             ], 403);
+        }
+        if ($blocked = $this->tokenDebtResponse($user)) {
+            return $blocked;
         }
 
         $setting = LoanSetting::instance();
@@ -109,6 +114,10 @@ class LoanController extends Controller
                 abort(422, 'Du hast dieses Spiel bereits ausgeliehen.');
             }
 
+            if ($this->queue->heldForOthers($copy->game_id, $user->id)) {
+                abort(422, 'Dieses Spiel ist gerade für ein Mitglied von der Warteliste zurückgelegt.');
+            }
+
             $loanCost = $user->isAdmin() ? 0 : $setting->costFor($game->size_category);
             $deposit = $user->isAdmin() ? 0 : $copy->calculateDeposit($game, $setting);
 
@@ -152,6 +161,7 @@ class LoanController extends Controller
             }
 
             $copy->increment('borrow_count');
+            $this->queue->fulfil($copy->game_id, $user->id);
 
             return $loan;
         });

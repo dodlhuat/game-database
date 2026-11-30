@@ -18,6 +18,8 @@ use Laravel\Sanctum\HasApiTokens;
  * @property 'USER'|'SUPPORTER'|'MEMBER'|'ADMIN' $role
  * @property Carbon|null $membership_expires_at
  * @property Carbon|null $date_of_birth
+ * @property int $token_debt
+ * @property Carbon|null $age_confirmed_at
  * @property Carbon|null $last_seen_at
  * @property Carbon|null $inactivity_notice_sent_at
  * @property Carbon|null $anonymized_at
@@ -45,6 +47,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'tokens',
         'bonus_tokens',
         'tokens_blocked',
+        'token_debt',
+        'age_confirmed_at',
         'membership_expires_at',
         'renewal_reminder_sent_at',
         'email_verified_at',
@@ -64,6 +68,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'date_of_birth' => 'date:Y-m-d',
             'email_verified_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
+            'age_confirmed_at' => 'datetime',
             'membership_expires_at' => 'datetime',
             'renewal_reminder_sent_at' => 'datetime',
             'last_seen_at' => 'datetime',
@@ -144,6 +149,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public function freeTokens(): int
     {
         return max(0, $this->totalTokens() - $this->tokens_blocked);
+    }
+
+    /** An unpaid late fee: no borrowing, reserving or extending until it is settled. */
+    public function hasTokenDebt(): bool
+    {
+        return $this->token_debt > 0;
     }
 
     public function hasEnoughFreeTokens(int $cost): bool

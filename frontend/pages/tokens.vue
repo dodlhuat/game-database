@@ -105,6 +105,11 @@
         </div>
 
         <template v-else>
+          <div v-if="tokenDebt > 0" class="debt-callout" role="status">
+            <strong class="debt-callout__amount">−{{ tokenDebt }}</strong>
+            <p class="debt-callout__text">{{ $t('pages.tokens.debt_text', { n: tokenDebt }) }}</p>
+          </div>
+
           <TransitionGroup name="alert-pop" tag="div" class="alert-stack">
             <div v-if="success" key="success" class="alert alert-success">{{ success }}</div>
             <div v-if="error" key="error" class="alert alert-error">{{ error }}</div>
@@ -180,6 +185,38 @@
             </div>
           </section>
 
+          <section v-if="purchases.length" class="withdraw" aria-labelledby="withdraw-title">
+            <h2 id="withdraw-title" class="withdraw__title">
+              {{ $t('pages.tokens.withdraw_title') }}
+            </h2>
+            <p class="withdraw__text">{{ $t('pages.tokens.withdraw_text') }}</p>
+            <ul class="withdraw__list">
+              <li v-for="p in purchases" :key="p.id" class="withdraw__row">
+                <span class="withdraw__what">
+                  <strong>{{ p.token_amount }} Token</strong>
+                  · {{ money(p.price_cents, p.currency) }}
+                </span>
+                <span class="withdraw__when">{{
+                  p.withdrawn_at
+                    ? $t('pages.tokens.withdraw_done', { date: formatDate(p.withdrawn_at) })
+                    : $t('pages.tokens.withdraw_until', { date: formatDate(p.withdrawable_until) })
+                }}</span>
+                <button
+                  v-if="!p.withdrawn_at && !p.block_reason"
+                  type="button"
+                  class="button button-outline withdraw__btn"
+                  :disabled="withdrawingId === p.id"
+                  @click="withdraw(p)"
+                >
+                  {{ $t('pages.tokens.withdraw_btn') }}
+                </button>
+                <span v-else-if="!p.withdrawn_at" class="withdraw__reason">{{
+                  $t(`pages.tokens.withdraw_block_${p.block_reason}`)
+                }}</span>
+              </li>
+            </ul>
+          </section>
+
           <div class="ledger">
             <!-- ── Preisliste ─────────────────────────────────────────── -->
             <aside class="price-list">
@@ -243,7 +280,8 @@
                         class="tx-row__amount"
                         :class="tx.amount >= 0 ? 'tx-row__amount--pos' : 'tx-row__amount--neg'"
                       >
-                        {{ tx.amount >= 0 ? '+' : '−' }}{{ Math.abs(tx.amount) }}
+                        {{ tx.amount > 0 ? '+' : tx.amount < 0 ? '−' : ''
+                        }}{{ Math.abs(tx.amount) }}
                       </span>
                     </li>
                   </ul>
@@ -314,6 +352,7 @@ const success = ref('')
 const error = ref('')
 const costs = ref<LoanSettings | null>(null)
 const paymentsPaused = usePaymentsPaused()
+const tokenDebt = computed(() => auth.user?.token_debt ?? 0)
 
 const blockedTokens = computed(() => auth.user?.tokens_blocked ?? 0)
 const freeTokens = computed(() => auth.freeTokens)
@@ -405,6 +444,64 @@ async function loadPackages() {
   }
 }
 
+// ── Widerruf (§ 11): untouched packages within the withdrawal period ─
+interface Purchase {
+  id: number
+  token_amount: number
+  price_cents: number
+  currency: string
+  purchased_at: string | null
+  withdrawn_at: string | null
+  withdrawable_until: string | null
+  block_reason: 'deposit' | 'used' | 'period_over' | 'not_withdrawable' | null
+}
+
+const purchases = ref<Purchase[]>([])
+const withdrawingId = ref<number | null>(null)
+const { confirmDialog } = useDialogs()
+
+async function loadPurchases() {
+  try {
+    const data = await api.get<{ data: Purchase[] }>('/tokens/purchases')
+    // Expired periods drop out; a withdrawn one stays as receipt
+    purchases.value = data.data.filter(
+      (p) =>
+        p.withdrawn_at ||
+        (p.block_reason !== 'period_over' && p.block_reason !== 'not_withdrawable')
+    )
+  } catch {
+    // only an extra, the page works without it
+  }
+}
+
+async function withdraw(p: Purchase) {
+  const ok = await confirmDialog({
+    title: t('pages.tokens.withdraw_confirm_title'),
+    message: t('pages.tokens.withdraw_confirm', {
+      amount: p.token_amount,
+      price: money(p.price_cents, p.currency),
+    }),
+    confirmLabel: t('pages.tokens.withdraw_btn'),
+    danger: true,
+  })
+  if (!ok) return
+
+  withdrawingId.value = p.id
+  error.value = ''
+  try {
+    const data = await api.post<{ message: string; user: typeof auth.user }>(
+      `/tokens/purchases/${p.id}/withdraw`
+    )
+    if (data.user) auth.setUser(data.user)
+    success.value = data.message
+    await Promise.all([loadPurchases(), loadTx(1)])
+  } catch (err: unknown) {
+    error.value = (err as { message?: string }).message ?? t('common.error.generic')
+  } finally {
+    withdrawingId.value = null
+  }
+}
+
 function onPurchaseError(message: string) {
   error.value = message
   success.value = ''
@@ -437,7 +534,15 @@ const priceRows = computed(() => {
         key: 'reservation',
         label: t('pages.tokens.cost_reservation_label'),
         value: String(c.reservation_cost),
-        hint: t('pages.tokens.cost_reservation_hint'),
+        hint: t('pages.tokens.cost_reservation_hint', {
+          days: c.reservation_hold_days ?? 7,
+        }),
+      },
+      {
+        key: 'late',
+        label: t('pages.tokens.cost_late_label'),
+        value: String(c.late_fee_tokens ?? 3),
+        hint: t('pages.tokens.cost_late_hint'),
       }
     )
   }
@@ -519,6 +624,8 @@ const TX_LABELS: Record<string, string> = {
   REFUND: 'pages.tokens.tx_refund',
   EXTENSION: 'pages.tokens.tx_extension',
   RESERVATION: 'pages.tokens.tx_reservation',
+  LATE_FEE: 'pages.tokens.tx_late_fee',
+  WITHDRAWAL: 'pages.tokens.tx_withdrawal',
 }
 const TX_TONES: Record<string, TxTone> = {
   BORROW: 'neg',
@@ -531,6 +638,8 @@ const TX_TONES: Record<string, TxTone> = {
   REFUND: 'pos',
   EXTENSION: 'neg',
   RESERVATION: 'neg',
+  LATE_FEE: 'neg',
+  WITHDRAWAL: 'neutral',
 }
 
 function txLabel(type: string) {
@@ -543,6 +652,7 @@ function txTone(type: string): TxTone {
 onMounted(() => {
   animateBalance(0, freeTokens.value)
   loadPackages()
+  loadPurchases()
   loadTx(1)
   fetchSettings()
     .then((settings) => (costs.value = settings))
@@ -1086,6 +1196,99 @@ $amber-ink: var(--amber-ink);
 }
 
 // ── Ledger: price list + history ────────────────────────────────────
+// Open late fee: the one red thing on the page, so it is not missed
+.debt-callout {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.5rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--error-text) 40%, transparent);
+  background: color-mix(in srgb, var(--error-text) 8%, transparent);
+
+  &__amount {
+    font-size: 2.25rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+    color: var(--error-text);
+  }
+
+  &__text {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    color: var(--primary-text);
+  }
+}
+
+// Withdrawal: a receipt strip, quieter than the packages above it
+.withdraw {
+  margin-bottom: 2.5rem;
+  padding: 1.5rem;
+  border-radius: 18px;
+  border: 1px dashed var(--divider);
+
+  &__title {
+    margin: 0 0 0.35rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--primary-text);
+  }
+
+  &__text {
+    margin: 0 0 1rem;
+    max-width: 62ch;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    color: var(--secondary-text);
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 0;
+    & + & {
+      border-top: 1px solid var(--divider);
+    }
+
+    @media (max-width: 560px) {
+      grid-template-columns: 1fr auto;
+      .withdraw__when {
+        grid-column: 1;
+        grid-row: 2;
+      }
+    }
+  }
+
+  &__what {
+    color: var(--primary-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__when,
+  &__reason {
+    font-size: 0.78rem;
+    color: var(--secondary-text);
+  }
+
+  &__btn {
+    padding: 0.4rem 1rem;
+    font-size: 0.82rem;
+  }
+}
+
 .ledger {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;

@@ -30,14 +30,16 @@ class TokenWallet
         string $source,
         int $unitCents,
         ?CarbonInterface $refundableAfter = null,
+        ?int $purchaseId = null,
     ): TokenLot {
         if ($amount <= 0) {
             throw new InvalidArgumentException('Amount must be positive.');
         }
 
-        return DB::transaction(function () use ($user, $amount, $source, $unitCents, $refundableAfter) {
+        return DB::transaction(function () use ($user, $amount, $source, $unitCents, $refundableAfter, $purchaseId) {
             $lot = TokenLot::create([
                 'user_id' => $user->id,
+                'token_purchase_id' => $purchaseId,
                 'kind' => TokenLot::KIND_NORMAL,
                 'source' => $source,
                 'amount' => $amount,
@@ -49,6 +51,7 @@ class TokenWallet
 
             User::whereKey($user->id)->increment('tokens', $amount);
             $user->refresh();
+            $this->settleDebt($user);
 
             return $lot;
         });
@@ -84,6 +87,7 @@ class TokenWallet
             ]);
 
             $user->refresh();
+            $this->settleDebt($user);
 
             return $lot;
         });
@@ -239,6 +243,116 @@ class TokenWallet
         $user->refresh();
 
         return $restored;
+    }
+
+    /**
+     * Charges a fee that may exceed the balance (late fees): free tokens pay
+     * what they can, the rest is booked as token debt. While a debt is open
+     * the member cannot borrow, reserve or extend; settleDebt() clears it as
+     * soon as tokens become free again.
+     *
+     * @return array{paid: int, debt: int}
+     */
+    public function charge(User $user, int $amount, string $type, string $description, ?int $loanId = null): array
+    {
+        if ($amount <= 0) {
+            return ['paid' => 0, 'debt' => 0];
+        }
+
+        $result = DB::transaction(function () use ($user, $amount, $type, $description, $loanId) {
+            /** @var User $locked */
+            $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $paid = min($amount, $locked->freeTokens());
+            $debt = $amount - $paid;
+
+            if ($paid > 0) {
+                $this->spend($locked, $paid);
+                TokenTransaction::create([
+                    'user_id' => $locked->id,
+                    'loan_id' => $loanId,
+                    'type' => $type,
+                    'amount' => -$paid,
+                    'description' => $debt > 0 ? "{$description} – {$debt} Token offen" : $description,
+                ]);
+            }
+            if ($debt > 0) {
+                if ($paid === 0) {
+                    // Still on record, so the history explains where the debt comes from
+                    TokenTransaction::create([
+                        'user_id' => $locked->id,
+                        'loan_id' => $loanId,
+                        'type' => $type,
+                        'amount' => 0,
+                        'description' => "{$description} – {$debt} Token offen",
+                    ]);
+                }
+                User::whereKey($locked->id)->increment('token_debt', $debt);
+            }
+
+            return ['paid' => $paid, 'debt' => $debt];
+        });
+
+        $user->refresh();
+
+        return $result;
+    }
+
+    /**
+     * Pays an open token debt from free tokens, as far as they reach. Called
+     * whenever tokens become free: a purchase, a bonus grant, a released deposit.
+     */
+    public function settleDebt(User $user): int
+    {
+        $settled = DB::transaction(function () use ($user) {
+            /** @var User $locked */
+            $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $take = min($locked->token_debt, $locked->freeTokens());
+            if ($take <= 0) {
+                return 0;
+            }
+
+            $this->spend($locked, $take);
+            User::whereKey($locked->id)->decrement('token_debt', $take);
+            TokenTransaction::create([
+                'user_id' => $locked->id,
+                'type' => 'LATE_FEE',
+                'amount' => -$take,
+                'description' => 'Offene Verspätungsgebühr nachverrechnet',
+            ]);
+
+            return $take;
+        });
+
+        $user->refresh();
+
+        return $settled;
+    }
+
+    /**
+     * Takes a purchased lot back out of the wallet (withdrawal of a token
+     * purchase). Only a lot nobody has touched can go, and only while its
+     * tokens are not needed to cover a blocked deposit.
+     */
+    public function withdrawLot(User $user, TokenLot $lot): void
+    {
+        DB::transaction(function () use ($user, $lot) {
+            /** @var User $locked */
+            $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            /** @var TokenLot $fresh */
+            $fresh = TokenLot::whereKey($lot->id)->lockForUpdate()->firstOrFail();
+
+            if ($fresh->kind !== TokenLot::KIND_NORMAL || $fresh->remaining !== $fresh->amount) {
+                throw new RuntimeException('Lot already used.');
+            }
+            if ($locked->freeTokens() < $fresh->amount) {
+                throw new RuntimeException('Tokens are blocked.');
+            }
+
+            $fresh->update(['remaining' => 0]);
+            $locked->decrement('tokens', $fresh->amount);
+        });
+
+        $user->refresh();
     }
 
     /**

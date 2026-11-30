@@ -21,4 +21,8 @@ return [
     'refund_fee_cents' => 200,
     'purchase_refund_wait_days' => 30,
 
+    // Statutory withdrawal period for a token purchase (FAGG); only while the
+    // whole package is still unused.
+    'withdrawal_days' => 14,
+
 ];

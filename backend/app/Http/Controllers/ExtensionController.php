@@ -33,6 +33,9 @@ class ExtensionController extends Controller
                 'reason' => 'membership_required',
             ], 403);
         }
+        if ($blocked = $this->tokenDebtResponse($user)) {
+            return $blocked;
+        }
 
         return DB::transaction(function () use ($request, $user, $loan): JsonResponse|ExtensionResource {
             // Sperre, damit ein doppelter Klick nicht zweimal verlängert und abbucht

@@ -69,6 +69,22 @@ class MollieClient
     }
 
     /**
+     * Pays (part of) a payment back to the payer, on the same payment method.
+     *
+     * @return array<string, mixed>
+     */
+    public function refundPayment(string $paymentId, int $amountCents, string $currency, string $description): array
+    {
+        return $this->request('post', '/payments/'.rawurlencode($paymentId).'/refunds', [
+            'amount' => [
+                'currency' => strtoupper($currency),
+                'value' => number_format($amountCents / 100, 2, '.', ''),
+            ],
+            'description' => $description,
+        ]);
+    }
+
+    /**
      * Where to send the member to pay.
      *
      * @param  array<string, mixed>  $payment

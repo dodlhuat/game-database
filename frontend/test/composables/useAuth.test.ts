@@ -73,6 +73,7 @@ describe('useAuth', () => {
       password_confirmation: 'pw',
       newsletter_opt_in: false,
       terms_accepted: true,
+      age_confirmed: true,
       website: '',
       form_loaded_at: Date.now(),
     })

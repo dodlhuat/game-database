@@ -35,6 +35,7 @@ class PackageLoan extends Model
         'cancelled_at',
         'start_date',
         'due_date',
+        'late_fee_weeks',
         'returned_at',
         'status',
     ];

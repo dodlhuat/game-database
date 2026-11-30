@@ -21,6 +21,8 @@ class RegisterRequest extends FormRequest
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'newsletter_opt_in' => ['boolean'],
             'terms_accepted' => ['required', 'accepted'],
+            // Terms § 1: registering and borrowing require the age of 18
+            'age_confirmed' => ['required', 'accepted'],
             // Honeypot, checked silently in RegisterController.
             'website' => ['nullable', 'string', 'max:255'],
             'form_loaded_at' => ['required', 'integer'],
@@ -50,6 +52,8 @@ class RegisterRequest extends FormRequest
             'password.confirmed' => 'Die Passwörter stimmen nicht überein.',
             'terms_accepted.required' => 'Du musst die Nutzungsbedingungen akzeptieren.',
             'terms_accepted.accepted' => 'Du musst die Nutzungsbedingungen akzeptieren.',
+            'age_confirmed.required' => 'Die Registrierung ist ab 18 Jahren möglich.',
+            'age_confirmed.accepted' => 'Die Registrierung ist ab 18 Jahren möglich.',
         ];
     }
 }

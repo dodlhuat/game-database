@@ -5,16 +5,30 @@ import { useAuthStore } from '~/stores/auth'
 import TokensPage from '~/pages/tokens.vue'
 
 const getMock = vi.fn()
+const postMock = vi.fn()
 mockNuxtImport('useApi', () => {
   return () => ({
     get: getMock,
-    post: vi.fn(),
+    post: postMock,
     put: vi.fn(),
     patch: vi.fn(),
     delete: vi.fn(),
     download: vi.fn(),
   })
 })
+
+const confirmMock = vi.fn()
+mockNuxtImport('useDialogs', () => {
+  return () => ({ confirmDialog: confirmMock, notify: vi.fn() })
+})
+
+const PACKAGES = {
+  data: [
+    { amount: 20, price_cents: 50, currency: 'EUR' },
+    { amount: 30, price_cents: 100, currency: 'EUR' },
+    { amount: 40, price_cents: 150, currency: 'EUR' },
+  ],
+}
 
 const fetchTokenTransactionsMock = vi.fn()
 mockNuxtImport('useLoans', () => {
@@ -60,13 +74,11 @@ describe('tokens.vue', () => {
     getMock.mockReset()
     fetchTokenTransactionsMock.mockReset()
     fetchTokenTransactionsMock.mockResolvedValue({ data: [], meta: { last_page: 1, total: 0 } })
-    getMock.mockResolvedValue({
-      data: [
-        { amount: 20, price_cents: 50, currency: 'EUR' },
-        { amount: 30, price_cents: 100, currency: 'EUR' },
-        { amount: 40, price_cents: 150, currency: 'EUR' },
-      ],
-    })
+    getMock.mockImplementation(async (url: string) =>
+      url === '/tokens/purchases' ? { data: [] } : PACKAGES
+    )
+    postMock.mockReset()
+    confirmMock.mockReset().mockResolvedValue(true)
     setMemberUser()
   })
 
@@ -184,7 +196,8 @@ describe('tokens.vue', () => {
     expect(rows[2]).toContain('2')
     expect(rows[3]).toContain('Spiel reservieren')
     expect(rows[3]).toContain('1')
-    expect(rows[4]).toContain('Kaution')
+    expect(rows[4]).toContain('Verspätung')
+    expect(rows[5]).toContain('Kaution')
   })
 })
 
@@ -294,6 +307,95 @@ describe('tokens.vue — derived figures', () => {
       expect(wrapper.find('.paused').exists()).toBe(true)
       expect(wrapper.findAll('.token-card')).toHaveLength(0)
       expect(wrapper.find('.tx-section').exists()).toBe(true)
+    })
+  })
+
+  describe('late fee and withdrawal', () => {
+    beforeEach(() => {
+      getMock.mockReset()
+      getMock.mockImplementation(async (url: string) =>
+        url === '/tokens/purchases' ? { data: [] } : PACKAGES
+      )
+      fetchTokenTransactionsMock.mockResolvedValue({ data: [], meta: { last_page: 1, total: 0 } })
+      postMock.mockReset()
+      confirmMock.mockReset().mockResolvedValue(true)
+      setMemberUser()
+    })
+
+    describe('open late fee', () => {
+      it('shows the debt prominently', async () => {
+        const auth = setMemberUser()
+        auth.user!.token_debt = 4
+        const wrapper = await mountTokensPage()
+        await flushPromises()
+
+        expect(wrapper.find('.debt-callout').text()).toContain('−4')
+      })
+    })
+
+    describe('withdrawal', () => {
+      const PURCHASE = {
+        id: 7,
+        token_amount: 20,
+        price_cents: 1000,
+        currency: 'EUR',
+        purchased_at: '2026-11-25T10:00:00+01:00',
+        withdrawn_at: null,
+        withdrawable_until: '2026-12-09T23:59:59+01:00',
+        block_reason: null,
+      }
+
+      function withPurchases(list: object[]) {
+        getMock.mockImplementation(async (url: string) =>
+          url === '/tokens/purchases' ? { data: list } : PACKAGES
+        )
+      }
+
+      it('withdraws an untouched package after confirming', async () => {
+        withPurchases([PURCHASE])
+        postMock.mockResolvedValue({ message: 'Kauf widerrufen.', user: null })
+        const wrapper = await mountTokensPage()
+        await flushPromises()
+
+        await wrapper.find('.withdraw__btn').trigger('click')
+        await flushPromises()
+
+        expect(confirmMock).toHaveBeenCalled()
+        expect(postMock).toHaveBeenCalledWith('/tokens/purchases/7/withdraw')
+        expect(wrapper.find('.alert-success').text()).toBe('Kauf widerrufen.')
+      })
+
+      it('does nothing when the confirmation is declined', async () => {
+        withPurchases([PURCHASE])
+        confirmMock.mockResolvedValue(false)
+        const wrapper = await mountTokensPage()
+        await flushPromises()
+
+        await wrapper.find('.withdraw__btn').trigger('click')
+        await flushPromises()
+
+        expect(postMock).not.toHaveBeenCalled()
+      })
+
+      it('explains why a used package cannot be withdrawn and hides expired ones', async () => {
+        withPurchases([
+          { ...PURCHASE, block_reason: 'used' },
+          { ...PURCHASE, id: 8, block_reason: 'period_over' },
+        ])
+        const wrapper = await mountTokensPage()
+        await flushPromises()
+
+        expect(wrapper.findAll('.withdraw__row')).toHaveLength(1)
+        expect(wrapper.find('.withdraw__btn').exists()).toBe(false)
+        expect(wrapper.find('.withdraw__reason').text()).toBe('Bereits verwendet')
+      })
+
+      it('shows no section without purchases in the period', async () => {
+        const wrapper = await mountTokensPage()
+        await flushPromises()
+
+        expect(wrapper.find('.withdraw').exists()).toBe(false)
+      })
     })
   })
 })

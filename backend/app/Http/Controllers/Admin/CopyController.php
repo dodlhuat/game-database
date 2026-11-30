@@ -9,12 +9,11 @@ use App\Models\Copy;
 use App\Models\Game;
 use App\Models\Loan;
 use App\Models\LoanSetting;
-use App\Models\Reservation;
 use App\Models\TokenTransaction;
 use App\Models\User;
 use App\Notifications\DepositForfeited;
 use App\Notifications\DepositReleased;
-use App\Notifications\ReservationAvailable;
+use App\Services\ReservationQueue;
 use App\Services\TokenWallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,7 +24,10 @@ use Illuminate\Validation\Rule;
 
 class CopyController extends Controller
 {
-    public function __construct(private TokenWallet $wallet) {}
+    public function __construct(
+        private TokenWallet $wallet,
+        private ReservationQueue $queue,
+    ) {}
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -56,6 +58,7 @@ class CopyController extends Controller
         $data['qr_code'] = $data['qr_code'] ?? strtoupper(Str::random(8));
 
         $copy = Copy::create($data);
+        $this->queue->fill($copy->game_id);
         $copy->load(['game', 'activeLoans']);
 
         return new CopyResource($copy);
@@ -86,6 +89,8 @@ class CopyController extends Controller
     public function update(CopyRequest $request, Copy $copy): CopyResource
     {
         $copy->update($request->validated());
+        // An unlocked copy may be the one someone on the waiting list is waiting for
+        $this->queue->fill($copy->game_id);
 
         return new CopyResource($copy->load(['game', 'activeLoans']));
     }
@@ -113,7 +118,7 @@ class CopyController extends Controller
 
         $setting = LoanSetting::instance();
 
-        ['depositLoan' => $depositLoan, 'reservationUser' => $reservationUser, 'reservationGame' => $reservationGame] = DB::transaction(function () use ($copy, $setting, $request) {
+        ['depositLoan' => $depositLoan] = DB::transaction(function () use ($copy, $setting, $request) {
             $newCondition = $request->condition ?? $copy->resolveConditionFromBorrowCount($setting);
             $copy->update(['condition' => $newCondition]);
 
@@ -143,33 +148,18 @@ class CopyController extends Controller
                 $depositLoan = $loan;
             }
 
-            $reservation = Reservation::where('game_id', $copy->game_id)
-                ->orderBy('position')
-                ->first();
-
-            $reservationUser = null;
-            $reservationGame = null;
-
-            if ($reservation) {
-                /** @var User $resUser */
-                $resUser = $reservation->user;
-                $reservationUser = $resUser;
-                $reservationGame = $copy->game;
-                $reservation->update(['notified_at' => now()]);
-            }
-
-            return compact('depositLoan', 'reservationUser', 'reservationGame');
+            return compact('depositLoan');
         });
 
         if ($depositLoan) {
             /** @var User $depositUser */
             $depositUser = $depositLoan->user;
+            $this->wallet->settleDebt($depositUser);
             $depositUser->notify(new DepositReleased($depositLoan));
         }
 
-        if ($reservationUser && $reservationGame) {
-            $reservationUser->notify(new ReservationAvailable($reservationGame));
-        }
+        // The copy is free again: the next member on the waiting list gets it held
+        $this->queue->fill($copy->game_id);
 
         return response()->json([
             'message' => 'Kopie freigegeben.',

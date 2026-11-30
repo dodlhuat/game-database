@@ -12,6 +12,8 @@ export interface LoanSettings {
   package_loan_cost: number
   extension_cost: number
   reservation_cost: number
+  late_fee_tokens?: number
+  reservation_hold_days?: number
   condition_very_good_after: number
   condition_good_after: number
   deposit_pct_very_good: number

@@ -6,7 +6,14 @@ use Database\Factories\ReservationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $game_id
+ * @property int $user_id
+ * @property int $position
+ * @property Carbon|null $notified_at
+ */
 class Reservation extends Model
 {
     /** @use HasFactory<ReservationFactory> */

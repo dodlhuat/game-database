@@ -42,6 +42,7 @@ class Loan extends Model
         'pickup_reminder_sent_at',
         'start_date',
         'due_date',
+        'late_fee_weeks',
         'returned_at',
         'return_location_id',
         'return_event_id',

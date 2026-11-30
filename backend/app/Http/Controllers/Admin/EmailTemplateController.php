@@ -120,7 +120,7 @@ class EmailTemplateController extends Controller
             'key' => 'reservation_available',
             'subject' => '„{game}" ist jetzt verfügbar!',
             'greeting' => 'Gute Neuigkeiten, {name}!',
-            'body' => '<p>Das Spiel <strong>{game}</strong> ist jetzt wieder verfügbar.</p><p>Bitte leihe es aus, bevor jemand anderes zugreift.</p>',
+            'body' => '<p>Das Spiel <strong>{game}</strong> ist jetzt wieder verfügbar.</p><p>Wir halten es bis <strong>{deadline}</strong> für dich zurück. Leihst du es bis dahin nicht aus, verfällt deine Reservierung und das Spiel geht an das nächste Mitglied.</p>',
             'action_text' => 'Jetzt ausleihen',
         ],
         'email_verification' => [

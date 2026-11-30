@@ -42,6 +42,7 @@ class TokenPurchaseCompleter
                 'PURCHASE',
                 intdiv($locked->price_cents, $locked->token_amount),
                 now()->addDays(config()->integer('membership.purchase_refund_wait_days')),
+                $locked->id,
             );
 
             TokenTransaction::create([

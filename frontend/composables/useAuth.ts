@@ -7,6 +7,7 @@ interface RegisterPayload {
   password_confirmation: string
   newsletter_opt_in: boolean
   terms_accepted: boolean
+  age_confirmed: boolean
   website: string
   form_loaded_at: number
 }

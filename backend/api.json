@@ -726,7 +726,6 @@
                                             "NEW",
                                             "VERY_GOOD",
                                             "GOOD",
-                                            "WORN",
                                             null
                                         ]
                                     }
@@ -953,117 +952,35 @@
                                 "schema": {
                                     "type": "object",
                                     "properties": {
-                                        "current_page": {
-                                            "type": "integer",
-                                            "minimum": 1
-                                        },
                                         "data": {
                                             "type": "array",
                                             "items": {
                                                 "$ref": "#/components/schemas/DamageReport"
                                             }
                                         },
-                                        "first_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "from": {
-                                            "type": [
-                                                "integer",
-                                                "null"
-                                            ],
-                                            "minimum": 1
-                                        },
-                                        "last_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "last_page": {
-                                            "type": "integer",
-                                            "minimum": 1
-                                        },
-                                        "links": {
-                                            "type": "array",
-                                            "description": "Generated paginator links.",
-                                            "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                    "url": {
-                                                        "type": [
-                                                            "string",
-                                                            "null"
-                                                        ]
-                                                    },
-                                                    "label": {
-                                                        "type": "string"
-                                                    },
-                                                    "active": {
-                                                        "type": "boolean"
-                                                    }
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
                                                 },
-                                                "required": [
-                                                    "url",
-                                                    "label",
-                                                    "active"
-                                                ]
-                                            }
-                                        },
-                                        "next_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "last_page",
+                                                "total"
                                             ]
-                                        },
-                                        "path": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ],
-                                            "description": "Base path for paginator generated URLs."
-                                        },
-                                        "per_page": {
-                                            "type": "integer",
-                                            "description": "Number of items shown per page.",
-                                            "minimum": 0
-                                        },
-                                        "prev_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "to": {
-                                            "type": [
-                                                "integer",
-                                                "null"
-                                            ],
-                                            "description": "Number of the last item in the slice.",
-                                            "minimum": 1
-                                        },
-                                        "total": {
-                                            "type": "integer",
-                                            "description": "Total number of items being paginated.",
-                                            "minimum": 0
                                         }
                                     },
                                     "required": [
-                                        "current_page",
                                         "data",
-                                        "first_page_url",
-                                        "from",
-                                        "last_page_url",
-                                        "last_page",
-                                        "links",
-                                        "next_page_url",
-                                        "path",
-                                        "per_page",
-                                        "prev_page_url",
-                                        "to",
-                                        "total"
+                                        "meta"
                                     ]
                                 }
                             }
@@ -1333,6 +1250,163 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/admin/duplicate-payments": {
+            "get": {
+                "operationId": "duplicatePayment.index",
+                "tags": [
+                    "DuplicatePayment"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "user": {
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "email": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name",
+                                                            "email"
+                                                        ]
+                                                    },
+                                                    "type": {
+                                                        "type": "string"
+                                                    },
+                                                    "price_cents": {
+                                                        "type": "integer"
+                                                    },
+                                                    "currency": {
+                                                        "type": "string"
+                                                    },
+                                                    "provider_payment_id": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "paid_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "format": "date-time"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "user",
+                                                    "type",
+                                                    "price_cents",
+                                                    "currency",
+                                                    "provider_payment_id",
+                                                    "paid_at"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/duplicate-payments/{payment}/refunded": {
+            "patch": {
+                "operationId": "duplicatePayment.markRefunded",
+                "tags": [
+                    "DuplicatePayment"
+                ],
+                "parameters": [
+                    {
+                        "name": "payment",
+                        "in": "path",
+                        "required": true,
+                        "description": "The payment ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Als erstattet markiert."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Diese Zahlung wartet nicht auf eine Erstattung."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -2269,32 +2343,6 @@
                 "operationId": "game.index",
                 "tags": [
                     "Game"
-                ],
-                "parameters": [
-                    {
-                        "name": "players",
-                        "in": "query",
-                        "schema": {
-                            "type": "integer",
-                            "default": 0
-                        }
-                    },
-                    {
-                        "name": "language",
-                        "in": "query",
-                        "schema": {
-                            "type": "integer",
-                            "default": 0
-                        }
-                    },
-                    {
-                        "name": "available",
-                        "in": "query",
-                        "schema": {
-                            "type": "boolean",
-                            "default": false
-                        }
-                    }
                 ],
                 "responses": {
                     "200": {
@@ -3405,85 +3453,21 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
+                                    "anyOf": [
+                                        {
+                                            "type": "object"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
                                                     "$ref": "#/components/schemas/LoanResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "copy",
-                                                        "pickup_location",
-                                                        "pickup_event",
-                                                        "extensions"
-                                                    ]
                                                 }
+                                            },
+                                            "required": [
+                                                "data"
                                             ]
                                         }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "402": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "reason": {
-                                            "type": "string",
-                                            "const": "insufficient_tokens"
-                                        },
-                                        "borrow_cost": {
-                                            "type": "integer"
-                                        },
-                                        "deposit": {
-                                            "type": "integer"
-                                        }
-                                    },
-                                    "required": [
-                                        "message",
-                                        "reason",
-                                        "borrow_cost",
-                                        "deposit"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "403": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "const": "Eine aktive Mitgliedschaft ist erforderlich um Spiele auszuleihen."
-                                        },
-                                        "reason": {
-                                            "type": "string",
-                                            "const": "membership_required"
-                                        }
-                                    },
-                                    "required": [
-                                        "message",
-                                        "reason"
                                     ]
                                 }
                             }
@@ -3494,6 +3478,9 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -4241,6 +4228,17 @@
                                         "type": "integer",
                                         "minimum": 0
                                     },
+                                    "late_fee_tokens": {
+                                        "type": "integer",
+                                        "description": "Optional, so older admin clients that do not send them keep working",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                    },
+                                    "reservation_hold_days": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 60
+                                    },
                                     "condition_very_good_after": {
                                         "type": "integer",
                                         "minimum": 1
@@ -4858,38 +4856,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "checkoutUrl": {
-                                            "type": "string"
-                                        },
-                                        "id": {
-                                            "type": "integer"
-                                        }
-                                    },
-                                    "required": [
-                                        "checkoutUrl",
-                                        "id"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "502": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "const": "Zahlung konnte nicht vorbereitet werden."
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
+                                    "type": "object"
                                 }
                             }
                         }
@@ -5012,7 +4979,8 @@
                                                 "type": "string",
                                                 "enum": [
                                                     "open_loans",
-                                                    "blocked_tokens"
+                                                    "blocked_tokens",
+                                                    "token_debt"
                                                 ]
                                             }
                                         }
@@ -5578,6 +5546,88 @@
                 }
             }
         },
+        "/newsletter/unsubscribe/{user}": {
+            "post": {
+                "operationId": "newsletter.unsubscribe",
+                "tags": [
+                    "NewsletterUnsubscribe"
+                ],
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Du bekommst keinen Newsletter mehr."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Dieser Abmeldelink ist ung\u00fcltig."
+                                        },
+                                        "reason": {
+                                            "type": "string",
+                                            "const": "invalid_link"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "reason"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/packages": {
             "get": {
                 "operationId": "package.index",
@@ -5939,6 +5989,30 @@
                             }
                         }
                     },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Dieses Paket wurde schon ausgeliehen und kann deshalb nicht gel\u00f6scht werden. Deaktiviere es stattdessen."
+                                        },
+                                        "reason": {
+                                            "type": "string",
+                                            "const": "has_loans"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "reason"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -6152,104 +6226,21 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
+                                    "anyOf": [
+                                        {
+                                            "type": "object"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
                                                     "$ref": "#/components/schemas/PackageLoanResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "pickup_location",
-                                                        "pickup_event",
-                                                        "loans"
-                                                    ]
                                                 }
+                                            },
+                                            "required": [
+                                                "data"
                                             ]
                                         }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "402": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "reason": {
-                                            "type": "string",
-                                            "const": "insufficient_tokens"
-                                        },
-                                        "borrow_cost": {
-                                            "type": "integer"
-                                        },
-                                        "deposit": {
-                                            "type": "integer"
-                                        }
-                                    },
-                                    "required": [
-                                        "message",
-                                        "reason",
-                                        "borrow_cost",
-                                        "deposit"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "409": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "reason": {
-                                            "type": "string",
-                                            "const": "package_unavailable"
-                                        }
-                                    },
-                                    "required": [
-                                        "message",
-                                        "reason"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "const": "Eine aktive Mitgliedschaft ist erforderlich um Pakete auszuleihen."
-                                        },
-                                        "reason": {
-                                            "type": "string",
-                                            "const": "membership_required"
-                                        }
-                                    },
-                                    "required": [
-                                        "message",
-                                        "reason"
                                     ]
                                 }
                             }
@@ -6708,6 +6699,7 @@
                                                 "paid",
                                                 "failed",
                                                 "refunded",
+                                                "duplicate",
                                                 "pending"
                                             ]
                                         },
@@ -6723,7 +6715,8 @@
                                                         "Willkommen! Deine Mitgliedschaft ist aktiv.",
                                                         "Die Zahlung wurde abgebrochen oder ist fehlgeschlagen. Es wurde nichts abgebucht.",
                                                         "Diese Zahlung wurde erstattet.",
-                                                        "Deine Zahlung wird noch gepr\u00fcft."
+                                                        "Deine Zahlung wird noch gepr\u00fcft.",
+                                                        "Deine Mitgliedschaft war zu diesem Zeitpunkt schon bezahlt \u2013 du hast doppelt gezahlt. Wir erstatten dir diesen Betrag in den n\u00e4chsten Tagen, an deiner Mitgliedschaft \u00e4ndert sich nichts."
                                                     ]
                                                 }
                                             ]
@@ -7904,24 +7897,21 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
+                                    "anyOf": [
+                                        {
+                                            "type": "object"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
                                                     "$ref": "#/components/schemas/ReservationResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "game"
-                                                    ]
                                                 }
+                                            },
+                                            "required": [
+                                                "data"
                                             ]
                                         }
-                                    },
-                                    "required": [
-                                        "data"
                                     ]
                                 }
                             }
@@ -7929,57 +7919,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "402": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "reason": {
-                                            "type": "string",
-                                            "const": "insufficient_tokens"
-                                        },
-                                        "reservation_cost": {
-                                            "type": "integer"
-                                        }
-                                    },
-                                    "required": [
-                                        "message",
-                                        "reason",
-                                        "reservation_cost"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "const": "Eine aktive Mitgliedschaft ist erforderlich um Spiele zu reservieren."
-                                        },
-                                        "reason": {
-                                            "type": "string",
-                                            "const": "membership_required"
-                                        }
-                                    },
-                                    "required": [
-                                        "message",
-                                        "reason"
-                                    ]
-                                }
-                            }
-                        }
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -9022,6 +8961,227 @@
                 }
             }
         },
+        "/tokens/purchases": {
+            "get": {
+                "operationId": "token.purchases",
+                "summary": "The member's completed token purchases of the withdrawal period, with\nwhether each can still be withdrawn and until when",
+                "tags": [
+                    "Token"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "token_amount": {
+                                                        "type": "integer"
+                                                    },
+                                                    "price_cents": {
+                                                        "type": "integer"
+                                                    },
+                                                    "currency": {
+                                                        "type": "string"
+                                                    },
+                                                    "purchased_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "withdrawn_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "withdrawable_until": {
+                                                        "type": "null"
+                                                    },
+                                                    "block_reason": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "enum": [
+                                                            "deposit",
+                                                            "used",
+                                                            "period_over",
+                                                            "not_withdrawable",
+                                                            null
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "token_amount",
+                                                    "price_cents",
+                                                    "currency",
+                                                    "purchased_at",
+                                                    "withdrawn_at",
+                                                    "withdrawable_until",
+                                                    "block_reason"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/tokens/purchases/{purchase}/withdraw": {
+            "post": {
+                "operationId": "token.withdraw",
+                "summary": "Withdraws a token purchase: tokens out, full price back via Mollie",
+                "tags": [
+                    "Token"
+                ],
+                "parameters": [
+                    {
+                        "name": "purchase",
+                        "in": "path",
+                        "required": true,
+                        "description": "The purchase ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Kauf widerrufen. Der Betrag wird auf dein urspr\u00fcngliches Zahlungsmittel zur\u00fcckerstattet."
+                                        },
+                                        "user": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "user"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Die Erstattung konnte gerade nicht veranlasst werden. Bitte versuche es sp\u00e4ter erneut."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string"
+                                                },
+                                                "reason": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "message",
+                                                "reason"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "Token aus diesem Paket sind gerade als Kaution blockiert. Ein Widerruf ist nach der R\u00fcckgabepr\u00fcfung m\u00f6glich.",
+                                                                "Aus diesem Paket wurden bereits Token verwendet. Eine Erstattung ist nur \u00fcber die K\u00fcndigung m\u00f6glich.",
+                                                                "Die Widerrufsfrist f\u00fcr diesen Kauf ist abgelaufen.",
+                                                                "Dieser Kauf kann nicht widerrufen werden."
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "reason": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "deposit",
+                                                        "used",
+                                                        "period_over",
+                                                        "not_withdrawable",
+                                                        null
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "message",
+                                                "reason"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/token-transactions": {
             "get": {
                 "operationId": "tokenTransaction.index",
@@ -9345,6 +9505,16 @@
                 "operationId": "user.index",
                 "tags": [
                     "User"
+                ],
+                "parameters": [
+                    {
+                        "name": "deleted",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    }
                 ],
                 "responses": {
                     "200": {
@@ -9703,6 +9873,96 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
+            },
+            "delete": {
+                "operationId": "user.destroy",
+                "summary": "Soft-deletes a suspended or rejected user: gone from every list, login\nand mailing, restorable for AnonymizeDeletedAccounts::GRACE_DAYS days.\nNot while games are still out \u2014 they have to come back first",
+                "tags": [
+                    "User"
+                ],
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "description": "The user ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Konto gel\u00f6scht."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Dieses Konto hat noch laufende Ausleihen. Sie m\u00fcssen zuerst zur\u00fcckgegeben werden."
+                                                },
+                                                "reason": {
+                                                    "type": "string",
+                                                    "const": "has_loans"
+                                                }
+                                            },
+                                            "required": [
+                                                "message",
+                                                "reason"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Nur gesperrte oder abgelehnte Konten k\u00f6nnen gel\u00f6scht werden."
+                                                },
+                                                "reason": {
+                                                    "type": "string",
+                                                    "const": "not_blocked"
+                                                }
+                                            },
+                                            "required": [
+                                                "message",
+                                                "reason"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
             }
         },
         "/admin/users/{user}/approve": {
@@ -9875,6 +10135,188 @@
                     }
                 }
             }
+        },
+        "/admin/users/{user}/unsuspend": {
+            "patch": {
+                "operationId": "user.unsuspend",
+                "summary": "Lifts a suspension. Anonymized accounts have no data left to come back to",
+                "tags": [
+                    "User"
+                ],
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "description": "The user ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Mitglied entsperrt."
+                                        },
+                                        "user": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "user"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Anonymisierte Konten k\u00f6nnen nicht entsperrt werden."
+                                                },
+                                                "reason": {
+                                                    "type": "string",
+                                                    "const": "anonymized"
+                                                }
+                                            },
+                                            "required": [
+                                                "message",
+                                                "reason"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Dieses Konto ist nicht gesperrt."
+                                                }
+                                            },
+                                            "required": [
+                                                "message"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/users/{user}/restore": {
+            "patch": {
+                "operationId": "user.restore",
+                "summary": "Brings a deleted user back, still suspended: unlocking stays a separate decision",
+                "tags": [
+                    "User"
+                ],
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "description": "The user ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Konto wiederhergestellt."
+                                        },
+                                        "user": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "user"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Dieses Konto wurde bereits anonymisiert und kann nicht wiederhergestellt werden."
+                                                },
+                                                "reason": {
+                                                    "type": "string",
+                                                    "const": "anonymized"
+                                                }
+                                            },
+                                            "required": [
+                                                "message",
+                                                "reason"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Dieses Konto ist nicht gel\u00f6scht."
+                                                }
+                                            },
+                                            "required": [
+                                                "message"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -9994,7 +10436,6 @@
                             "NEW",
                             "VERY_GOOD",
                             "GOOD",
-                            "WORN",
                             "DAMAGED",
                             "LOCKED",
                             "REVIEW"
@@ -10338,6 +10779,10 @@
                         "format": "binary",
                         "contentMediaType": "application/octet-stream",
                         "description": "Maximum file size: 5120 kilobytes."
+                    },
+                    "remove_image": {
+                        "type": "boolean",
+                        "description": "\"Remove image\" in the admin form (ignored when a new image comes along)"
                     }
                 },
                 "required": [
@@ -11015,7 +11460,8 @@
                         "type": "string"
                     },
                     "is_overdue": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "overdue from the day after the due date, like loans:mark-overdue"
                     },
                     "overdue_reminder_sent_at": {
                         "type": [
@@ -11122,6 +11568,12 @@
                     "reservation_cost": {
                         "type": "integer"
                     },
+                    "late_fee_tokens": {
+                        "type": "integer"
+                    },
+                    "reservation_hold_days": {
+                        "type": "integer"
+                    },
                     "condition_very_good_after": {
                         "type": "integer"
                     },
@@ -11163,6 +11615,8 @@
                     "package_loan_cost",
                     "extension_cost",
                     "reservation_cost",
+                    "late_fee_tokens",
+                    "reservation_hold_days",
                     "condition_very_good_after",
                     "condition_good_after",
                     "deposit_pct_very_good",
@@ -11426,7 +11880,8 @@
                         "type": "string"
                     },
                     "is_overdue": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "overdue from the day after the due date, like loans:mark-overdue"
                     },
                     "loans": {
                         "type": "array",
@@ -11736,6 +12191,17 @@
                             true
                         ]
                     },
+                    "age_confirmed": {
+                        "description": "Terms \u00a7 1: registering and borrowing require the age of 18",
+                        "enum": [
+                            "yes",
+                            "on",
+                            "1",
+                            1,
+                            "true",
+                            true
+                        ]
+                    },
                     "website": {
                         "type": [
                             "string",
@@ -11757,6 +12223,7 @@
                     "email",
                     "password",
                     "terms_accepted",
+                    "age_confirmed",
                     "form_loaded_at",
                     "password_confirmation"
                 ],
@@ -11784,6 +12251,13 @@
                         ],
                         "format": "date-time"
                     },
+                    "held_until": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "A free copy is held for this member until then (terms \u00a7 6)"
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -11796,6 +12270,7 @@
                     "id",
                     "position",
                     "notified_at",
+                    "held_until",
                     "created_at"
                 ],
                 "title": "ReservationResource"
@@ -12290,6 +12765,10 @@
                     "tokens_blocked": {
                         "type": "integer"
                     },
+                    "token_debt": {
+                        "type": "integer",
+                        "description": "Unpaid late fee; blocks borrowing, reserving and extending"
+                    },
                     "membership_expires_at": {
                         "type": [
                             "string",
@@ -12308,6 +12787,20 @@
                         "format": "date-time"
                     },
                     "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "deleted_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "anonymized_at": {
                         "type": [
                             "string",
                             "null"
@@ -12333,10 +12826,13 @@
                     "bonus_tokens",
                     "bonus_lots",
                     "tokens_blocked",
+                    "token_debt",
                     "membership_expires_at",
                     "is_member",
                     "email_verified_at",
-                    "created_at"
+                    "created_at",
+                    "deleted_at",
+                    "anonymized_at"
                 ],
                 "title": "UserResource"
             }

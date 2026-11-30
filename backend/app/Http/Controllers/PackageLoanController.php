@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Notifications\LoanConfirmation;
 use App\Services\LoanReturnService;
 use App\Services\PickupScheduler;
+use App\Services\ReservationQueue;
 use App\Services\ReturnPlaces;
 use App\Services\TokenWallet;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +28,7 @@ class PackageLoanController extends Controller
     public function __construct(
         private TokenWallet $wallet,
         private PickupScheduler $pickups,
+        private ReservationQueue $queue,
     ) {}
 
     public function index(Request $request): AnonymousResourceCollection
@@ -83,6 +85,9 @@ class PackageLoanController extends Controller
                 ], 403);
             }
         }
+        if ($blocked = $this->tokenDebtResponse($user)) {
+            return $blocked;
+        }
 
         // Find one available copy per game and calculate total deposit
         $selectedCopies = [];
@@ -93,7 +98,7 @@ class PackageLoanController extends Controller
                 ->whereDoesntHave('activeLoans')
                 ->first();
 
-            if (! $copy) {
+            if (! $copy || $this->queue->heldForOthers($game->id, $user->id)) {
                 return response()->json([
                     'message' => 'Das Paket ist nicht vollständig verfügbar. "'.$game->title.'" ist derzeit ausgeliehen.',
                     'reason' => 'package_unavailable',
@@ -164,6 +169,7 @@ class PackageLoanController extends Controller
                     'deposit_tokens' => $deposit,
                 ]);
                 $copy->increment('borrow_count');
+                $this->queue->fulfil($copy->game_id, $user->id);
             }
 
             if (! $user->isAdmin()) {

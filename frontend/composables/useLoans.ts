@@ -68,6 +68,8 @@ export interface TokenTransaction {
     | 'REFUND'
     | 'EXTENSION'
     | 'RESERVATION'
+    | 'LATE_FEE'
+    | 'WITHDRAWAL'
   amount: number
   description: string | null
   created_at: string
@@ -79,6 +81,8 @@ export interface TokenTransaction {
 export interface Reservation {
   id: number
   position: number
+  // Set once a copy is held for this member (terms § 6)
+  held_until?: string | null
   game?: { title: string; slug: string }
 }
 

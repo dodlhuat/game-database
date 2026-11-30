@@ -36,6 +36,8 @@ class UserResource extends JsonResource
                 ])->values()
                 : [],
             'tokens_blocked' => $this->tokens_blocked,
+            // Unpaid late fee; blocks borrowing, reserving and extending
+            'token_debt' => $this->token_debt,
             'membership_expires_at' => $this->membership_expires_at,
             'is_member' => $this->isMember(),
             'email_verified_at' => $this->email_verified_at,
