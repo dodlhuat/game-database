@@ -103,7 +103,11 @@
                 }}
               </p>
               <NuxtLink to="/upgrade" class="detail__btn">{{
-                auth.isMembershipExpired ? $t('btn.renew') : $t('btn.become_member')
+                paymentsPaused
+                  ? $t('payments_paused.membership_soon')
+                  : auth.isMembershipExpired
+                    ? $t('btn.renew')
+                    : $t('btn.become_member')
               }}</NuxtLink>
             </template>
 
@@ -136,7 +140,7 @@
                 }}
               </button>
               <NuxtLink v-else to="/tokens" class="detail__btn">{{
-                $t('btn.load_tokens')
+                paymentsPaused ? $t('payments_paused.tokens_soon') : $t('btn.load_tokens')
               }}</NuxtLink>
             </template>
 
@@ -161,6 +165,7 @@ import type { PickupChoice } from '~/utils/pickupLocations'
 const route = useRoute()
 const { fetchPackage } = useGames()
 const auth = useAuthStore()
+const paymentsPaused = usePaymentsPaused()
 const { t } = useI18n()
 
 const api = useApi()

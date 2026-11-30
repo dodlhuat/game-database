@@ -51,7 +51,10 @@
               date: formatDate(auth.bonusExpiresAt),
             })
           }}</span>
-          <NuxtLink to="/tokens" class="wallet__cta">
+          <span v-if="paymentsPaused" class="wallet__soon">{{
+            $t('payments_paused.tokens_soon')
+          }}</span>
+          <NuxtLink v-else to="/tokens" class="wallet__cta">
             {{ $t('dashboard.tokens.charge') }}
             <svg class="icon-svg" aria-hidden="true">
               <use href="/svg-icons/icons.svg#arrow_forward" />
@@ -65,7 +68,10 @@
             </svg>
             {{ $t('dashboard.membership.supporter_label') }}
           </span>
-          <NuxtLink to="/upgrade" class="wallet__cta">{{
+          <span v-if="paymentsPaused" class="wallet__soon">{{
+            $t('payments_paused.membership_soon')
+          }}</span>
+          <NuxtLink v-else to="/upgrade" class="wallet__cta">{{
             $t('dashboard.membership.activate_full')
           }}</NuxtLink>
         </div>
@@ -79,13 +85,17 @@
           <span v-if="auth.user?.role === 'MEMBER'" class="wallet__value wallet__value--frozen">{{
             auth.totalTokens
           }}</span>
-          <button type="button" class="wallet__cta" :disabled="renewLoading" @click="renew">
+          <span v-if="paymentsPaused" class="wallet__soon">{{ $t('payments_paused.soon') }}</span>
+          <button v-else type="button" class="wallet__cta" :disabled="renewLoading" @click="renew">
             {{ $t('dashboard.membership.renew_cta') }}
           </button>
         </div>
         <div v-else-if="auth.isRegisteredUser" class="wallet wallet--plain">
           <span class="wallet__text">{{ $t('dashboard.membership.not_member') }}</span>
-          <NuxtLink to="/upgrade" class="wallet__cta">{{
+          <span v-if="paymentsPaused" class="wallet__soon">{{
+            $t('payments_paused.membership_soon')
+          }}</span>
+          <NuxtLink v-else to="/upgrade" class="wallet__cta">{{
             $t('dashboard.membership.upgrade')
           }}</NuxtLink>
         </div>
@@ -844,7 +854,10 @@ function formatDate(iso: string | null | undefined) {
 // Membership helpers
 const { renewCheckout, renewError, renewLoading, renew } = useMembershipRenewal()
 
+const paymentsPaused = usePaymentsPaused()
+
 const canRenew = computed(() => {
+  if (paymentsPaused.value) return false
   const exp = auth.user?.membership_expires_at
   if (!exp) return false
   const months = (new Date(exp).getTime() - Date.now()) / (1000 * 60 * 60 * 24 * 30)
@@ -1125,6 +1138,31 @@ $amber-ink: var(--amber-ink);
     &:focus-visible {
       outline: 2px solid $amber;
       outline-offset: 3px;
+    }
+    @media (max-width: 760px) {
+      align-self: center;
+      justify-self: start;
+    }
+  }
+
+  // Zahlungen pausiert: ruhiger Hinweis statt Kauf-Button
+  &__soon {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.35rem;
+    padding: 0.45rem 0.95rem;
+    border-radius: 999px;
+    border: 1px dashed #{amber(45%)};
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: $amber;
+    &::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
     }
     @media (max-width: 760px) {
       align-self: center;

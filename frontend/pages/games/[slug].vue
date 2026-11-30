@@ -182,9 +182,11 @@
           </template>
           <template v-else-if="auth.isActive && !auth.canBorrow">
             <NuxtLink to="/upgrade" class="gd-btn gd-btn--secondary">{{
-              auth.isMembershipExpired
-                ? $t('pages.game.membership_expired')
-                : $t('pages.game.membership_required')
+              paymentsPaused
+                ? $t('payments_paused.membership_soon')
+                : auth.isMembershipExpired
+                  ? $t('pages.game.membership_expired')
+                  : $t('pages.game.membership_required')
             }}</NuxtLink>
           </template>
           <template v-else-if="auth.canBorrow && game.already_borrowed">
@@ -205,7 +207,7 @@
             </button>
             <NuxtLink v-else to="/tokens" class="gd-btn gd-btn--secondary">
               <svg class="icon-svg" aria-hidden="true"><use href="/svg-icons/icons.svg#toll" /></svg
-              >{{ $t('btn.load_tokens') }}
+              >{{ paymentsPaused ? $t('payments_paused.tokens_soon') : $t('btn.load_tokens') }}
             </NuxtLink>
           </template>
           <template v-else-if="auth.canBorrow">
@@ -221,7 +223,7 @@
             </button>
             <NuxtLink v-else to="/tokens" class="gd-btn gd-btn--secondary">
               <svg class="icon-svg" aria-hidden="true"><use href="/svg-icons/icons.svg#toll" /></svg
-              >{{ $t('btn.load_tokens') }}
+              >{{ paymentsPaused ? $t('payments_paused.tokens_soon') : $t('btn.load_tokens') }}
             </NuxtLink>
             <span v-if="reserveFeeNote" class="gd-avail-note">{{ reserveFeeNote }}</span>
             <span v-if="game.earliest_available_at" class="gd-avail-note">
@@ -311,9 +313,11 @@
           </template>
           <template v-else-if="auth.isActive && !auth.canBorrow">
             <NuxtLink to="/upgrade" class="gd-bar__btn gd-bar__btn--sec">{{
-              auth.isMembershipExpired
-                ? $t('pages.game.membership_expired')
-                : $t('pages.game.membership_required')
+              paymentsPaused
+                ? $t('payments_paused.membership_soon')
+                : auth.isMembershipExpired
+                  ? $t('pages.game.membership_expired')
+                  : $t('pages.game.membership_required')
             }}</NuxtLink>
           </template>
           <template v-else-if="auth.canBorrow && game.already_borrowed">
@@ -331,7 +335,7 @@
               {{ $t('btn.borrow_game', { cost: loanCost }) }}
             </button>
             <NuxtLink v-else to="/tokens" class="gd-bar__btn gd-bar__btn--sec">{{
-              $t('btn.load_tokens')
+              paymentsPaused ? $t('payments_paused.tokens_soon') : $t('btn.load_tokens')
             }}</NuxtLink>
           </template>
           <template v-else-if="auth.canBorrow">
@@ -344,7 +348,7 @@
               {{ reserving ? '…' : reserveLabel }}
             </button>
             <NuxtLink v-else to="/tokens" class="gd-bar__btn gd-bar__btn--sec">{{
-              $t('btn.load_tokens')
+              paymentsPaused ? $t('payments_paused.tokens_soon') : $t('btn.load_tokens')
             }}</NuxtLink>
           </template>
         </div>
@@ -382,6 +386,7 @@ const { fetchGame } = useGames()
 const { createLoan, addReservation } = useLoans()
 const { fetchActiveLocations, fetchPickupEvents } = usePickupLocations()
 const auth = useAuthStore()
+const paymentsPaused = usePaymentsPaused()
 const { fetchSettings, getNextAppointment, getDueDate, formatDate, toIsoDate } = useLoanSettings()
 const { t } = useI18n()
 

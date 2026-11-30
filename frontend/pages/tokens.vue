@@ -96,7 +96,10 @@
                   : $t('pages.tokens.not_member')
             }}
           </p>
-          <NuxtLink to="/upgrade" class="button button-primary empty-state__cta">
+          <p v-if="paymentsPaused" class="empty-state__soon">
+            {{ $t('payments_paused.membership_soon') }}
+          </p>
+          <NuxtLink v-else to="/upgrade" class="button button-primary empty-state__cta">
             {{ auth.isMembershipExpired ? $t('btn.renew') : $t('btn.upgrade') }} →
           </NuxtLink>
         </div>
@@ -107,7 +110,14 @@
             <div v-if="error" key="error" class="alert alert-error">{{ error }}</div>
           </TransitionGroup>
 
-          <section class="packages" :aria-label="$t('pages.tokens.packages_title')">
+          <PaymentsPausedNotice
+            v-if="paymentsPaused"
+            class="tokens-paused"
+            :title="$t('payments_paused.tokens_title')"
+            :text="$t('payments_paused.tokens_text')"
+          />
+
+          <section v-else class="packages" :aria-label="$t('pages.tokens.packages_title')">
             <div v-if="packagesLoading" class="token-grid">
               <div v-for="n in 3" :key="n" class="token-card token-card--skeleton">
                 <span class="placeholder w-4 skeleton-bar skeleton-bar--lg" />
@@ -303,6 +313,7 @@ const { notify } = useDialogs()
 const success = ref('')
 const error = ref('')
 const costs = ref<LoanSettings | null>(null)
+const paymentsPaused = usePaymentsPaused()
 
 const blockedTokens = computed(() => auth.user?.tokens_blocked ?? 0)
 const freeTokens = computed(() => auth.freeTokens)
@@ -1414,6 +1425,19 @@ $amber-ink: var(--amber-ink);
   &__cta {
     margin-top: 0.25rem;
   }
+
+  &__soon {
+    margin: 0.25rem 0 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent-color);
+  }
+}
+
+.tokens-paused {
+  margin-bottom: 2.5rem;
 }
 
 .alert-stack {

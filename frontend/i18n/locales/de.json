@@ -1269,5 +1269,16 @@
       "donate": "Spiele spenden"
     },
     "cta_collection": "Zur Spielesammlung"
+  },
+  "payments_paused": {
+    "eyebrow": "Bald verfügbar",
+    "title": "Mitgliedschaften starten in Kürze",
+    "text": "Wir richten gerade die Online-Zahlung ein. Bis dahin kannst du dich schon registrieren und im Spielekatalog stöbern – sobald alles bereit ist, kannst du hier Mitglied werden und Token kaufen.",
+    "tokens_title": "Token-Kauf startet in Kürze",
+    "tokens_text": "Wir richten gerade die Online-Zahlung ein. Dein Guthaben und dein Verlauf bleiben wie gewohnt sichtbar.",
+    "renew_text": "Verlängern ist bald wieder möglich – wir richten gerade die Online-Zahlung ein.",
+    "membership_soon": "Mitgliedschaft bald verfügbar",
+    "tokens_soon": "Token-Kauf bald verfügbar",
+    "soon": "Bald verfügbar"
   }
 }

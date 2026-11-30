@@ -6,7 +6,7 @@
         prod-up prod-down prod-logs prod-deploy prod-shell prod-artisan \
         deploy deploy-pull deploy-backend deploy-frontend deploy-fix-pull deploy-verify deploy-backup deploy-reset-data deploy-seed-taxonomy deploy-env-set deploy-env-unset \
         server-update server-update-install server-update-install-all \
-        maintenance-on maintenance-off
+        maintenance-on maintenance-off payments-off payments-on
 
 ## Erster Start (einmalig)
 setup:
@@ -191,8 +191,9 @@ deploy-reset-data: deploy-backend deploy-backup maintenance-on
 	ssh -t $(DEPLOY_SERVER) 'cd $(DEPLOY_DIR)/backend && php artisan app:reset-test-data'
 	$(MAKE) maintenance-off
 
-# Setzt MAINTENANCE_MODE=<wert> in backend/.env (legt die Zeile an, falls sie fehlt) und baut den Config-Cache neu
-MAINTENANCE_BACKEND = cd $(DEPLOY_DIR)/backend && if grep -q "^MAINTENANCE_MODE=" .env; then sed -i "s/^MAINTENANCE_MODE=.*/MAINTENANCE_MODE=$(1)/" .env; else echo "MAINTENANCE_MODE=$(1)" >> .env; fi && php artisan config:cache
+# Setzt <NAME>=<wert> in backend/.env auf dem Server (legt die Zeile an, falls sie fehlt) und baut den Config-Cache neu
+SET_BACKEND_ENV = cd $(DEPLOY_DIR)/backend && if grep -q "^$(1)=" .env; then sed -i "s/^$(1)=.*/$(1)=$(2)/" .env; else echo "$(1)=$(2)" >> .env; fi && php artisan config:cache
+MAINTENANCE_BACKEND = $(call SET_BACKEND_ENV,MAINTENANCE_MODE,$(1))
 
 ## Wartungsmodus einschalten:
 ## - Backend: MAINTENANCE_MODE=true in .env + config:cache → nur Admins können sich einloggen,
@@ -209,6 +210,24 @@ maintenance-off:
 	ssh $(DEPLOY_SERVER) 'NUXT_PUBLIC_MAINTENANCE_MODE=false pm2 restart alle-unsere-abenteuer-frontend --update-env && pm2 save'
 	ssh $(DEPLOY_SERVER) '$(call MAINTENANCE_BACKEND,false)'
 	@echo "✓ Wartungsmodus AUS (Backend + Frontend) — $(DEPLOY_URL)"
+
+## Zahlungen pausieren (z. B. solange Mollie noch nicht live ist):
+## - niemand kann Mitglied werden, verlängern oder Token kaufen; Registrierung und Login laufen normal
+## - Backend: PAYMENTS_DISABLED=true in .env + config:cache → Checkout-Routen antworten mit 503
+## - Frontend: NUXT_PUBLIC_PAYMENTS_DISABLED=true im PM2-Prozess (kein Rebuild nötig) → Kauf-Buttons
+##   werden zu „bald verfügbar“-Hinweisen
+## - Mollie-Webhook und Rückkehrseite bleiben aktiv, bereits gestartete Zahlungen werden noch verbucht
+## Zuerst das Backend sperren, damit kein angezeigter Kauf-Button ins Leere führt.
+payments-off:
+	ssh $(DEPLOY_SERVER) '$(call SET_BACKEND_ENV,PAYMENTS_DISABLED,true)'
+	ssh $(DEPLOY_SERVER) 'NUXT_PUBLIC_PAYMENTS_DISABLED=true pm2 restart alle-unsere-abenteuer-frontend --update-env && pm2 save'
+	@echo "✓ Zahlungen PAUSIERT (Backend + Frontend) — $(DEPLOY_URL)"
+
+## Zahlungen wieder freigeben (Backend zuerst, damit die Buttons nie vor dem Backend erscheinen)
+payments-on:
+	ssh $(DEPLOY_SERVER) '$(call SET_BACKEND_ENV,PAYMENTS_DISABLED,false)'
+	ssh $(DEPLOY_SERVER) 'NUXT_PUBLIC_PAYMENTS_DISABLED=false pm2 restart alle-unsere-abenteuer-frontend --update-env && pm2 save'
+	@echo "✓ Zahlungen AKTIV (Backend + Frontend) — $(DEPLOY_URL)"
 
 ## Eine Variable in backend/.env auf dem Server setzen, z. B.:
 ##   make deploy-env-set KEY=MOLLIE_KEY

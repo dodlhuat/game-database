@@ -34,7 +34,8 @@
             <strong>{{ formatDate(auth.user?.membership_expires_at) }}</strong>.
           </p>
 
-          <div class="activate-full-card">
+          <PaymentsPausedNotice v-if="paymentsPaused" compact :text="$t('payments_paused.text')" />
+          <div v-else class="activate-full-card">
             <h3 class="activate-full-card__title">{{ $t('pages.upgrade.activate_full_title') }}</h3>
             <p class="activate-full-card__text">
               {{ $t('pages.upgrade.activate_full_text', { bonus: pricing?.bonus_tokens ?? 20 }) }}
@@ -62,12 +63,19 @@
             }}
           </p>
           <p class="already-member__blocked">{{ $t('pages.upgrade.expired_blocked') }}</p>
-          <div v-if="renewError" class="alert alert-error">{{ renewError }}</div>
-          <UiButton :loading="renewLoading" :disabled="!pricing" @click="renew">{{
-            $t('pages.upgrade.expired_btn', {
-              price: pricing ? formatPrice(pricing.fee_cents) : '',
-            })
-          }}</UiButton>
+          <PaymentsPausedNotice
+            v-if="paymentsPaused"
+            compact
+            :text="$t('payments_paused.renew_text')"
+          />
+          <template v-else>
+            <div v-if="renewError" class="alert alert-error">{{ renewError }}</div>
+            <UiButton :loading="renewLoading" :disabled="!pricing" @click="renew">{{
+              $t('pages.upgrade.expired_btn', {
+                price: pricing ? formatPrice(pricing.fee_cents) : '',
+              })
+            }}</UiButton>
+          </template>
         </div>
 
         <div v-else class="upgrade-layout">
@@ -179,8 +187,16 @@
               </p>
             </div>
 
+            <!-- Zahlungen pausiert: statt Formular der Hinweis -->
+            <PaymentsPausedNotice
+              v-if="paymentsPaused"
+              class="upgrade-paused"
+              :title="$t('payments_paused.title')"
+              :text="$t('payments_paused.text')"
+            />
+
             <!-- Form -->
-            <div class="upgrade-form">
+            <div v-else class="upgrade-form">
               <h2 class="upgrade-form__title">{{ $t('pages.upgrade.form_title') }}</h2>
               <p class="upgrade-form__sub">{{ $t('pages.upgrade.form_sub') }}</p>
 
@@ -255,6 +271,7 @@ const checkout = ref<{
 const activateLoading = ref(false)
 const activateError = ref('')
 const { renewCheckout, renewError, renewLoading, renew } = useMembershipRenewal()
+const paymentsPaused = usePaymentsPaused()
 
 // Admins cannot become members
 if (auth.isAdmin) {
@@ -627,6 +644,13 @@ $border: var(--divider);
       font-size: 1rem;
     }
   }
+}
+
+// Halbe Spalte: Münze über dem Text statt daneben
+.upgrade-paused {
+  grid-template-columns: 1fr;
+  align-self: stretch;
+  align-content: start;
 }
 
 .upgrade-form {

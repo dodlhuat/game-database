@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\BlockNonAdminsDuringMaintenance;
+use App\Http\Middleware\EnsurePaymentsEnabled;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Foundation\Application;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
             'admin' => EnsureUserIsAdmin::class,
             'maintenance' => BlockNonAdminsDuringMaintenance::class,
+            'payments' => EnsurePaymentsEnabled::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

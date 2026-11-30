@@ -146,11 +146,14 @@ Route::middleware(['auth:sanctum', 'maintenance', 'active'])->group(function () 
     Route::post('/address/validate', [AddressValidationController::class, 'validate'])->middleware('throttle:address');
 
     // Mitgliedschaft & Token
-    Route::post('/membership/checkout', [MembershipController::class, 'checkout']);
     Route::get('/membership/cancel/preview', [MembershipCancellationController::class, 'preview']);
     Route::post('/membership/cancel', [MembershipCancellationController::class, 'store']);
-    Route::post('/membership/activate-full', [MembershipController::class, 'activateFullMembership']);
-    Route::post('/tokens/checkout', [TokenController::class, 'checkout']);
+    // Gesperrt, solange Zahlungen pausiert sind (PAYMENTS_DISABLED)
+    Route::middleware('payments')->group(function () {
+        Route::post('/membership/checkout', [MembershipController::class, 'checkout']);
+        Route::post('/membership/activate-full', [MembershipController::class, 'activateFullMembership']);
+        Route::post('/tokens/checkout', [TokenController::class, 'checkout']);
+    });
     // Rückkehr von der Mollie-Bezahlseite: Status abfragen und verbuchen
     Route::get('/payments/{kind}/{id}', [PaymentController::class, 'show'])
         ->whereIn('kind', ['tokens', 'membership'])->whereNumber('id');

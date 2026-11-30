@@ -165,3 +165,37 @@ describe('/upgrade — existing memberships', () => {
     expect(navigateToMock).not.toHaveBeenCalled()
   })
 })
+
+describe('/upgrade — payments paused', () => {
+  beforeEach(() => {
+    useRuntimeConfig().public.paymentsDisabled = true
+  })
+  afterEach(() => {
+    useRuntimeConfig().public.paymentsDisabled = false
+  })
+
+  it('shows the benefits but no sign-up form', async () => {
+    setUser('USER', null)
+    await mountPage()
+
+    expect(wrapper!.find('.tier-card').exists()).toBe(true)
+    expect(wrapper!.find('.paused').exists()).toBe(true)
+    expect(wrapper!.find('.upgrade-form').exists()).toBe(false)
+  })
+
+  it('offers an expired member no renewal', async () => {
+    setUser('MEMBER', -3)
+    await mountPage()
+
+    expect(wrapper!.find('.already-member--expired .paused').exists()).toBe(true)
+    expect(wrapper!.find('.already-member--expired button').exists()).toBe(false)
+  })
+
+  it('offers a supporter no upgrade to full membership', async () => {
+    setUser('SUPPORTER', 100)
+    await mountPage()
+
+    expect(wrapper!.find('.activate-full-card').exists()).toBe(false)
+    expect(wrapper!.find('.already-member .paused').exists()).toBe(true)
+  })
+})

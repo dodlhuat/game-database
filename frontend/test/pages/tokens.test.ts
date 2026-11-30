@@ -278,4 +278,22 @@ describe('tokens.vue — derived figures', () => {
     expect(rows[1]!.find('.tx-row__detail').text()).toBe('Azul')
     expect(wrapper.findAll('.tx-group__month')).toHaveLength(2)
   })
+
+  describe('while payments are paused', () => {
+    beforeEach(() => {
+      useRuntimeConfig().public.paymentsDisabled = true
+    })
+    afterEach(() => {
+      useRuntimeConfig().public.paymentsDisabled = false
+    })
+
+    it('shows the notice instead of the packages but keeps the history', async () => {
+      const wrapper = await mountTokensPage()
+      await flushPromises()
+
+      expect(wrapper.find('.paused').exists()).toBe(true)
+      expect(wrapper.findAll('.token-card')).toHaveLength(0)
+      expect(wrapper.find('.tx-section').exists()).toBe(true)
+    })
+  })
 })

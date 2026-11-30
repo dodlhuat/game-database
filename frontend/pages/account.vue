@@ -238,16 +238,22 @@
                   >
                     {{ $t('btn.renew') }}
                   </button>
-                  <NuxtLink v-if="auth.isSupporter" to="/upgrade" class="membership__upgrade-cta">{{
-                    $t('dashboard.membership.activate_full')
-                  }}</NuxtLink>
+                  <NuxtLink
+                    v-if="auth.isSupporter && !paymentsPaused"
+                    to="/upgrade"
+                    class="membership__upgrade-cta"
+                    >{{ $t('dashboard.membership.activate_full') }}</NuxtLink
+                  >
                 </div>
               </div>
               <div v-if="renewError" class="alert alert-error">{{ renewError }}</div>
             </template>
             <div v-else class="membership membership--none">
               <p class="account-section__text">{{ $t('dashboard.membership.not_member') }}</p>
-              <NuxtLink to="/upgrade" class="membership__upgrade-cta">{{
+              <p v-if="paymentsPaused" class="membership__soon">
+                {{ $t('payments_paused.membership_soon') }}
+              </p>
+              <NuxtLink v-else to="/upgrade" class="membership__upgrade-cta">{{
                 $t('dashboard.membership.upgrade')
               }}</NuxtLink>
             </div>
@@ -358,7 +364,10 @@ const expiryTone = computed(() => {
   if (daysLeft.value < 90) return 'warn'
   return 'ok'
 })
-const canRenew = computed(() => daysLeft.value !== null && daysLeft.value <= 90)
+const paymentsPaused = usePaymentsPaused()
+const canRenew = computed(
+  () => !paymentsPaused.value && daysLeft.value !== null && daysLeft.value <= 90
+)
 
 const statusChip = computed(() => {
   if (auth.isAdmin) return { label: t('account.role_admin'), tone: 'neutral' }
@@ -1142,6 +1151,14 @@ $amber-ink: var(--amber-ink);
     align-items: center;
     flex-wrap: wrap;
     gap: 0.75rem;
+  }
+  &__soon {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: $amber-ink;
   }
   &__upgrade-cta {
     font-size: 0.85rem;

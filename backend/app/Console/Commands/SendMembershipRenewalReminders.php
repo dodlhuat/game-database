@@ -14,6 +14,13 @@ class SendMembershipRenewalReminders extends Command
 
     public function handle(): int
     {
+        // Wer gerade nicht verlängern kann, soll auch nicht dazu aufgefordert werden.
+        if (config('app.payments_disabled')) {
+            $this->info('Payments are disabled, no renewal reminders sent.');
+
+            return self::SUCCESS;
+        }
+
         $users = User::whereIn('role', ['MEMBER', 'SUPPORTER'])
             ->whereNotNull('membership_expires_at')
             ->whereBetween('membership_expires_at', [now(), now()->addDays(90)])

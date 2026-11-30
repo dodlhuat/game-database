@@ -73,6 +73,10 @@ export default defineNuxtConfig({
       // auf die Startseite um, die dann die Wartungsansicht zeigt. Nuxt
       // überschreibt den Wert zur Laufzeit aus der Umgebung — kein Rebuild nötig.
       maintenanceMode: false,
+      // Zahlungen pausiert: NUXT_PUBLIC_PAYMENTS_DISABLED=true blendet
+      // Mitgliedschafts- und Token-Kauf aus (Backend: PAYMENTS_DISABLED).
+      // Ebenfalls zur Laufzeit gesetzt, siehe make payments-off/payments-on.
+      paymentsDisabled: false,
       apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:8000/api',
     },
   },

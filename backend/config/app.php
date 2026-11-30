@@ -136,4 +136,17 @@ return [
 
     'maintenance_mode' => (bool) env('MAINTENANCE_MODE', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Zahlungen pausiert
+    |--------------------------------------------------------------------------
+    |
+    | Gegenstück zu NUXT_PUBLIC_PAYMENTS_DISABLED im Frontend (beide gemeinsam
+    | setzen, siehe make payments-off/payments-on). Sperrt Mitgliedschafts- und
+    | Token-Checkout; der Mollie-Webhook und die Rückkehrseite bleiben aktiv.
+    |
+    */
+
+    'payments_disabled' => (bool) env('PAYMENTS_DISABLED', false),
+
 ];
