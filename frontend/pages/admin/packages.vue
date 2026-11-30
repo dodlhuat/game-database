@@ -209,6 +209,7 @@ const { t } = useI18n()
 const { confirmDialog, notify } = useDialogs()
 const { fetchAdminPackages, createPackage, updatePackage, deletePackage, fetchAdminGames } =
   useAdmin()
+const { hasPackages } = usePackagesNav()
 
 interface PackageItem {
   id: number
@@ -262,6 +263,8 @@ async function load() {
   try {
     const data = await fetchAdminPackages()
     packages.value = data.data as PackageItem[]
+    // Keep the public menu link in step with what was just changed here
+    hasPackages.value = packages.value.some((p) => p.is_active)
   } catch (err: unknown) {
     notify((err as { message?: string }).message ?? t('admin.errors.load'), 'error')
   } finally {

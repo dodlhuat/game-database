@@ -7,7 +7,7 @@
         <li>
           <NuxtLink to="/games">{{ $t('nav.games') }}</NuxtLink>
         </li>
-        <li>
+        <li v-show="hasPackages">
           <NuxtLink to="/packages">{{ $t('nav.packages') }}</NuxtLink>
         </li>
         <li>
@@ -134,6 +134,7 @@ const { logout } = useAuth()
 const route = useRoute()
 const maintenance = useMaintenance()
 const { t } = useI18n()
+const { hasPackages, checkPackages } = usePackagesNav()
 
 const isAdminRoute = computed(() => route.path.startsWith('/admin'))
 const adminMenuItem = ref<HTMLLIElement | null>(null)
@@ -156,6 +157,7 @@ function closeMenu() {
 
 onMounted(async () => {
   if (maintenance.value) return
+  checkPackages()
   const { FlyoutMenu } = await import('@dodlhuat/basix/js/flyout-menu')
   flyout = new FlyoutMenu({
     triggerSelector: '.menu-trigger',

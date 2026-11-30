@@ -31,6 +31,7 @@ beforeEach(() => {
   sponsors.fetchSponsors.mockReset().mockResolvedValue([])
   sponsors.activeSponsors.value = []
   localStorage.clear()
+  useState<boolean | null>('has-packages').value = true
   document.documentElement.removeAttribute('data-theme')
   window.matchMedia ??= (() => ({ matches: false })) as unknown as typeof window.matchMedia
 })
@@ -40,6 +41,23 @@ afterEach(() => {
 })
 
 describe('AppNav', () => {
+  it('hides the packages link until there are active packages', async () => {
+    login(null)
+    useState<boolean | null>('has-packages').value = null
+    let nav = await mountSuspended(AppNav)
+    expect(hrefs(nav)).not.toContain('/packages')
+    nav.unmount()
+
+    useState<boolean | null>('has-packages').value = false
+    nav = await mountSuspended(AppNav)
+    expect(hrefs(nav)).not.toContain('/packages')
+    nav.unmount()
+
+    useState<boolean | null>('has-packages').value = true
+    nav = await mountSuspended(AppNav)
+    expect(hrefs(nav)).toContain('/packages')
+  })
+
   it('offers guests login and sign-up, no member pages', async () => {
     login(null)
     const nav = await mountSuspended(AppNav)

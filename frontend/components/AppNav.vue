@@ -19,7 +19,9 @@
 
       <nav class="l-nav__links" aria-label="Hauptnavigation">
         <NuxtLink to="/games" class="l-nav__link">{{ $t('nav.games') }}</NuxtLink>
-        <NuxtLink to="/packages" class="l-nav__link">{{ $t('nav.packages') }}</NuxtLink>
+        <NuxtLink v-if="hasPackages" to="/packages" class="l-nav__link">{{
+          $t('nav.packages')
+        }}</NuxtLink>
         <template v-if="auth.isLoggedIn">
           <NuxtLink to="/events" class="l-nav__link">{{ $t('nav.events') }}</NuxtLink>
           <NuxtLink to="/dashboard" class="l-nav__link">{{ $t('nav.dashboard') }}</NuxtLink>
@@ -59,6 +61,7 @@ import { useAuthStore } from '~/stores/auth'
 import { useAuth } from '~/composables/useAuth'
 
 const auth = useAuthStore()
+const { hasPackages } = usePackagesNav()
 const { logout } = useAuth()
 
 const isDark = ref(false)
