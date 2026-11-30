@@ -371,7 +371,18 @@
       "cta_title": "Bereit für den nächsten Spieleabend?",
       "cta_sub": "Erstelle kostenlos ein Konto und starte noch heute.",
       "cta_register": "Jetzt registrieren",
-      "cta_login": "Bereits registriert?"
+      "cta_login": "Bereits registriert?",
+      "ext_title": "Wusstest du schon? 🎲",
+      "ext_text": "Wenn dein ausgeliehenes Spiel nicht vorreserviert ist, kannst du die Leihfrist {free} um {weeks} verlängern.",
+      "ext_free": "gratis",
+      "ext_total": "So kannst du dein Spiel insgesamt {weeks} lang ohne Mehrkosten genießen!",
+      "ext_weeks": "eine Woche | {n} Wochen",
+      "ext_unit": "Woche | Wochen",
+      "ext_footnote": "wenn dein Spiel nicht vorreserviert ist",
+      "ext_stamp_top": "gratis",
+      "ext_stamp_bottom": "Verlängerung",
+      "ext_days": "Mo,Di,Mi,Do,Fr,Sa,So",
+      "ext_numbers": "null,eine,zwei,drei,vier,fünf,sechs,sieben,acht,neun,zehn,elf,zwölf"
     },
     "games": {
       "title": "Spielesammlung",

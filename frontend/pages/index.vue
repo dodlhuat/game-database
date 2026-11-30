@@ -117,6 +117,9 @@
       </div>
     </section>
 
+    <!-- ── Tip: free loan extension ───────────────────────────── -->
+    <HomeExtensionTip />
+
     <!-- ── CTA Strip ──────────────────────────────────────────── -->
     <Transition name="fade">
       <section v-if="!auth.isLoggedIn" class="cta-strip">
@@ -508,7 +511,7 @@ $indigo-glow: rgba(44, 40, 32, 0.6);
       transform: scale(1.25);
     }
 
-    &:hover .feat-card__icon-wrap .icon {
+    &:hover .feat-card__icon-wrap .icon-svg {
       filter: drop-shadow(0 0 40px rgba($amber, 0.6));
     }
   }
@@ -584,8 +587,10 @@ $indigo-glow: rgba(44, 40, 32, 0.6);
     justify-content: center;
     padding: 1.5rem 0;
 
-    .icon {
-      font-size: 4.5rem;
+    .icon-svg {
+      width: 4.5rem;
+      height: 4.5rem;
+      fill: currentColor;
       color: $amber;
       filter: drop-shadow(0 0 28px rgba($amber, 0.38));
       transition: filter 0.4s ease;
@@ -658,25 +663,27 @@ $indigo-glow: rgba(44, 40, 32, 0.6);
   align-items: center;
   justify-content: center;
 
-  .icon {
-    font-size: 1.4rem;
+  .icon-svg {
+    width: 1.4rem;
+    height: 1.4rem;
+    fill: currentColor;
   }
 
   &--amber {
     background: var(--accent-color-muted);
-    .icon {
+    .icon-svg {
       color: var(--accent-color);
     }
   }
   &--blue {
     background: var(--accent-lighten-muted);
-    .icon {
-      color: var(--accent-color-lighten);
+    .icon-svg {
+      color: var(--accent-color);
     }
   }
   &--green {
     background: var(--success-muted);
-    .icon {
+    .icon-svg {
       color: var(--success);
     }
   }
