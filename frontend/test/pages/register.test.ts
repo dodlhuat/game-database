@@ -33,6 +33,7 @@ async function fillRequiredFields(wrapper: Awaited<ReturnType<typeof mountRegist
   await inputs[2]!.setValue('supersecret')
   await inputs[3]!.setValue('supersecret')
   await wrapper.find('#terms-accepted').setValue(true)
+  await wrapper.find('#age-confirmed').setValue(true)
 }
 
 describe('register.vue — submit', () => {
@@ -58,6 +59,35 @@ describe('register.vue — submit', () => {
 
     expect(wrapper.find('.alert-success').text()).toContain('Bitte bestätige deine E-Mail.')
     expect(wrapper.find('form').exists()).toBe(false)
+  })
+
+  it('explains unticked terms and age boxes instead of silently not submitting', async () => {
+    const wrapper = await mountRegisterPage()
+
+    await fillRequiredFields(wrapper)
+    await wrapper.find('#terms-accepted').setValue(false)
+    await wrapper.find('#age-confirmed').setValue(false)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(registerMock).not.toHaveBeenCalled()
+    expect(wrapper.find('#terms-accepted-error').text()).toContain(
+      'Du musst die Nutzungsbedingungen akzeptieren.'
+    )
+    expect(wrapper.find('#age-confirmed-error').text()).toContain('mindestens 18 Jahre')
+    expect(wrapper.find('#age-confirmed').attributes('aria-invalid')).toBe('true')
+
+    // Ticking a box clears its message
+    await wrapper.find('#age-confirmed').setValue(true)
+    expect(wrapper.find('#age-confirmed-error').exists()).toBe(false)
+    expect(wrapper.find('#terms-accepted-error').exists()).toBe(true)
+  })
+
+  it('does not rely on the browser for the checkboxes, which basix hides', async () => {
+    const wrapper = await mountRegisterPage()
+
+    expect(wrapper.find('#terms-accepted').attributes('required')).toBeUndefined()
+    expect(wrapper.find('#age-confirmed').attributes('required')).toBeUndefined()
   })
 
   it('shows field-level validation errors from the API', async () => {

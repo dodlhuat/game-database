@@ -68,13 +68,14 @@
           v-model="form.terms_accepted"
           type="checkbox"
           class="styled-checkbox"
-          required
+          :aria-invalid="!!errors.terms_accepted"
+          aria-describedby="terms-accepted-error"
         />
         <label for="terms-accepted">
           {{ $t('auth.terms_accept') }}
           <a href="#" class="terms-link" @click.prevent="openTerms">{{ $t('nav.terms') }}</a>
         </label>
-        <p v-if="errors.terms_accepted" class="error-text" role="alert">
+        <p v-if="errors.terms_accepted" id="terms-accepted-error" class="error-text" role="alert">
           {{ errors.terms_accepted }}
         </p>
 
@@ -83,10 +84,11 @@
           v-model="form.age_confirmed"
           type="checkbox"
           class="styled-checkbox"
-          required
+          :aria-invalid="!!errors.age_confirmed"
+          aria-describedby="age-confirmed-error"
         />
         <label for="age-confirmed">{{ $t('auth.age_confirm') }}</label>
-        <p v-if="errors.age_confirmed" class="error-text" role="alert">
+        <p v-if="errors.age_confirmed" id="age-confirmed-error" class="error-text" role="alert">
           {{ errors.age_confirmed }}
         </p>
       </div>
@@ -129,7 +131,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 
 definePageMeta({ layout: 'auth', middleware: [] })
 
@@ -188,9 +190,26 @@ const errors = reactive({
   age_confirmed: '',
 })
 
+// Ticking a box clears its message right away
+watch(
+  () => form.terms_accepted,
+  (on) => on && (errors.terms_accepted = '')
+)
+watch(
+  () => form.age_confirmed,
+  (on) => on && (errors.age_confirmed = '')
+)
+
 async function submit() {
   Object.keys(errors).forEach((k) => ((errors as Record<string, string>)[k] = ''))
   serverError.value = ''
+
+  // The checkboxes are visually hidden by basix, so the browser's own
+  // "required" bubble would never be seen: check them here instead.
+  if (!form.terms_accepted) errors.terms_accepted = t('auth.terms_required')
+  if (!form.age_confirmed) errors.age_confirmed = t('auth.age_required')
+  if (errors.terms_accepted || errors.age_confirmed) return
+
   loading.value = true
 
   try {

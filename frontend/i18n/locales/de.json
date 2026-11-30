@@ -181,6 +181,8 @@
     "password_confirm": "Passwort wiederholen",
     "newsletter_opt_in": "Newsletter abonnieren",
     "terms_accept": "Ich akzeptiere die Nutzungsbedingungen",
+    "terms_required": "Du musst die Nutzungsbedingungen akzeptieren.",
+    "age_required": "Bitte bestätige, dass du mindestens 18 Jahre alt bist. Die Registrierung ist erst ab 18 möglich.",
     "already_member": "Bereits Mitglied?",
     "forgot_password": "Passwort vergessen?",
     "forgot_title": "Passwort zurücksetzen",
