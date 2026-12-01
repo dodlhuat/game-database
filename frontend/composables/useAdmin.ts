@@ -9,6 +9,7 @@ export interface AdminStats {
 
 export type StatisticsRange = '30d' | '90d' | '365d' | 'all'
 export type StatisticsBucket = 'day' | 'week' | 'month'
+export type TokenSpending = 'BORROW' | 'EXTENSION' | 'RESERVATION' | 'LATE_FEE' | 'DEPOSIT_FORFEIT'
 export type CopyCondition = 'NEW' | 'VERY_GOOD' | 'GOOD' | 'REVIEW' | 'DAMAGED' | 'LOCKED'
 
 /** One bucket of a time series; `start` is the bucket's first day (YYYY-MM-DD). */
@@ -72,6 +73,34 @@ export interface AdminStatistics {
     damage_reports: StatisticsKpi
     return_conditions: Record<'GOOD' | 'WORN' | 'DAMAGED' | 'UNKNOWN', number>
     most_damaged: (StatisticsGame & { count: number })[]
+  }
+  /** Amounts in cents, gross, EUR — see StatisticsService for what counts. */
+  finance: {
+    currency: 'EUR'
+    net_cents: number
+    previous_net_cents: number | null
+    memberships: {
+      by_type: Record<'MEMBER' | 'SUPPORTER' | 'RENEWAL', { count: number; cents: number }>
+      gross_cents: number
+      refunded_cents: number
+    }
+    tokens: { count: number; tokens: number; gross_cents: number; refunded_cents: number }
+    cancellation_payouts_cents: number
+    series: { memberships: StatisticsPoint[]; tokens: StatisticsPoint[] }
+    open: {
+      duplicates: { count: number; cents: number }
+      cancellations: { count: number; cents: number }
+    }
+  }
+  token_flow: {
+    purchased: number
+    bonus_granted: number
+    spent: number
+    spent_by_type: Record<TokenSpending, number>
+    expired: number
+    returned: number
+    /** legacy: carried-over tokens without a money value, included in normal */
+    circulating: { normal: number; legacy: number; bonus: number; normal_value_cents: number }
   }
 }
 

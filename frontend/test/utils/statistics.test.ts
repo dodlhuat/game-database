@@ -4,6 +4,8 @@ import {
   chartPoints,
   daysAgo,
   formatDiff,
+  formatMoney,
+  formatMoneyDiff,
   formatPercent,
   formatPeriod,
   formatSince,
@@ -138,5 +140,22 @@ describe('shares', () => {
 
   it('stays at zero when there is nothing', () => {
     expect(shares([0, 0])).toEqual([0, 0])
+  })
+})
+
+describe('formatMoney and formatMoneyDiff', () => {
+  const plain = (s: string) => s.replace(/\s/g, ' ')
+
+  it('drops the cents of whole euros and keeps them otherwise', () => {
+    expect(plain(formatMoney(2400))).toBe('€ 24')
+    expect(plain(formatMoney(2250))).toBe('€ 22,50')
+    // de-AT groups money with a dot, unlike plain numbers (narrow space)
+    expect(plain(formatMoney(123456))).toBe('€ 1.234,56')
+  })
+
+  it('signs a change', () => {
+    expect(plain(formatMoneyDiff(2400))).toBe('+€ 24')
+    expect(plain(formatMoneyDiff(-350))).toBe('−€ 3,50')
+    expect(plain(formatMoneyDiff(0))).toBe('±€ 0')
   })
 })

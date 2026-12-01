@@ -1304,6 +1304,57 @@
         "most_damaged_hint": "Schadensmeldungen im Zeitraum",
         "most_damaged_empty": "Keine Schadensmeldungen in diesem Zeitraum.",
         "reports_count": "{n} Meldung | {n} Meldungen"
+      },
+      "finance": {
+        "title": "Finanzen",
+        "net": "Netto-Einnahmen",
+        "memberships": "Mitgliedsbeiträge",
+        "tokens": "Token-Verkäufe",
+        "refunded": "{amount} erstattet",
+        "token_packs": "{n} Paket · {tokens} Token | {n} Pakete · {tokens} Token",
+        "chart": "Einnahmen pro {bucket} in €",
+        "by_type": "Beiträge nach Art",
+        "by_type_hint": "bezahlte Beiträge im Zeitraum",
+        "types": {
+          "MEMBER": "Mitgliedschaft",
+          "SUPPORTER": "Außerordentlich",
+          "RENEWAL": "Verlängerung"
+        },
+        "type_count": "{n}×",
+        "statement": "Abrechnung",
+        "statement_hint": "vom Eingang zum Netto",
+        "statement_income": "Eingänge",
+        "statement_refunds": "Erstattungen",
+        "statement_payouts": "Auszahlungen bei Kündigung",
+        "open_duplicates": "{n} Doppelzahlung offen ({amount}) | {n} Doppelzahlungen offen ({amount})",
+        "open_cancellations": "{n} Kündigung auszuzahlen ({amount}) | {n} Kündigungen auszuzahlen ({amount})",
+        "note": "Brutto, ohne Zahlungsgebühren. Erstattungen zählen im Zeitraum der ursprünglichen Zahlung; eine Erstattung über Mollie gilt als vollständig."
+      },
+      "tokens": {
+        "title": "Tokens",
+        "flow": "Token-Bewegungen",
+        "flow_hint": "im Zeitraum",
+        "purchased": "gekauft",
+        "bonus_granted": "Bonus vergeben",
+        "spent": "eingesetzt",
+        "expired": "verfallen",
+        "returned": "zurückgegeben",
+        "spent_by_type": "Wofür eingesetzt",
+        "spent_by_type_hint": "abzüglich Gutschriften für stornierte Ausleihen",
+        "spent_empty": "Im Zeitraum wurden keine Tokens eingesetzt.",
+        "types": {
+          "BORROW": "Ausleihen",
+          "EXTENSION": "Verlängerungen",
+          "RESERVATION": "Reservierungen",
+          "LATE_FEE": "Verspätungsgebühren",
+          "DEPOSIT_FORFEIT": "einbehaltene Pfänder"
+        },
+        "circulating": "Im Umlauf",
+        "circulating_hint": "Guthaben auf allen Konten, Stand heute",
+        "circulating_normal": "reguläre Token",
+        "circulating_bonus": "Bonus-Token",
+        "circulating_value": "{amount} erstattungsfähig",
+        "circulating_legacy": "davon {n} Alt-Token ohne Geldwert"
       }
     }
   },

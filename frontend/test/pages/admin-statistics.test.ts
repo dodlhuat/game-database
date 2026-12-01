@@ -128,6 +128,51 @@ function statistics(range: StatisticsRange = '90d', overrides: Partial<AdminStat
         { game_id: 1, title: 'Azul', slug: 'azul', count: 1 },
       ],
     },
+    finance: {
+      currency: 'EUR',
+      net_cents: 48650,
+      previous_net_cents: range === 'all' ? null : 40000,
+      memberships: {
+        by_type: {
+          MEMBER: { count: 10, cents: 24000 },
+          SUPPORTER: { count: 4, cents: 4800 },
+          RENEWAL: { count: 8, cents: 19200 },
+        },
+        gross_cents: 48000,
+        refunded_cents: 2400,
+      },
+      tokens: { count: 7, tokens: 180, gross_cents: 3850, refunded_cents: 500 },
+      cancellation_payouts_cents: 300,
+      series: {
+        memberships: [
+          { start: '2026-06-08', value: 24000 },
+          { start: '2026-06-15', value: 24000 },
+        ],
+        tokens: [
+          { start: '2026-06-08', value: 1850 },
+          { start: '2026-06-15', value: 2000 },
+        ],
+      },
+      open: {
+        duplicates: { count: 1, cents: 2400 },
+        cancellations: { count: 0, cents: 0 },
+      },
+    },
+    token_flow: {
+      purchased: 180,
+      bonus_granted: 40,
+      spent: 150,
+      spent_by_type: {
+        BORROW: 120,
+        EXTENSION: 20,
+        RESERVATION: 5,
+        LATE_FEE: 0,
+        DEPOSIT_FORFEIT: 10,
+      },
+      expired: 12,
+      returned: 20,
+      circulating: { normal: 300, legacy: 15, bonus: 25, normal_value_cents: 14250 },
+    },
   }
   return { ...base, ...overrides }
 }
@@ -429,7 +474,7 @@ describe('admin/statistics.vue', () => {
     it('counts games, copies and damage reports with what is new', async () => {
       const w = await mountPage()
 
-      const items = w.findAll('.figures--ledger .figures__item')
+      const items = w.findAll('[aria-labelledby="stats-inventory"] .figures__item')
       expect(items.map((i) => i.find('dd').text())).toEqual(['48', '61', '3'])
       expect(items[0]!.find('.figures__sub').text()).toBe('+3 neu · vorher 1')
       expect(items[2]!.find('.delta--down .delta__diff').text()).toBe('−2')
@@ -511,6 +556,133 @@ describe('admin/statistics.vue', () => {
       expect(w.text()).toContain('Jedes aktive Spiel hat ein ausleihbares Exemplar.')
       expect(w.text()).toContain('Keine Schadensmeldungen in diesem Zeitraum.')
       expect(w.find('.panel__count').exists()).toBe(false)
+    })
+  })
+
+  describe('Finanzen', () => {
+    const section = (w: VueWrapper) => w.find('[aria-labelledby="stats-finance"]')
+    const plain = (s: string) => s.replace(/\s/g, ' ')
+
+    it('leads with the net amount and its change, then gross per source', async () => {
+      const w = await mountPage()
+
+      const items = section(w).findAll('.figures__item')
+      expect(items.map((i) => plain(i.find('dd').text()))).toEqual(['€ 486,50', '€ 480', '€ 38,50'])
+      expect(plain(items[0]!.find('.delta--up .delta__diff').text())).toBe('+€ 86,50')
+      expect(plain(items[0]!.find('.delta__prev').text())).toBe('vorher € 400')
+      expect(plain(items[1]!.find('.figures__sub').text())).toBe('€ 24 erstattet')
+      expect(items[2]!.find('.figures__sub').text()).toBe('7 Pakete · 180 Token')
+    })
+
+    it('charts revenue in euros on a whole-number axis', async () => {
+      await mountPage()
+
+      const chart = charts.find((c) => c.label === 'Einnahmen pro Woche in €')!
+      expect(chart.series.map((s) => s.name)).toEqual(['Mitgliedsbeiträge', 'Token-Verkäufe'])
+      expect(chart.series[1]!.data).toEqual([
+        { label: 'KW 24', value: 18.5 },
+        { label: 'KW 25', value: 20 },
+      ])
+      expect(chart.yMax).toBe(300) // 260 € at most → ticks of 60
+    })
+
+    it('breaks memberships down by type', async () => {
+      const w = await mountPage()
+
+      const rows = section(w).findAll('.bill')[0]!.findAll('.bill__row')
+      expect(rows.map((r) => plain(r.text()))).toEqual([
+        'Mitgliedschaft10×€ 240',
+        'Außerordentlich4×€ 48',
+        'Verlängerung8×€ 192',
+      ])
+    })
+
+    it('adds up the statement to the net amount', async () => {
+      const w = await mountPage()
+
+      const rows = section(w).find('.bill--statement').findAll('.bill__row')
+      expect(rows.map((r) => plain(r.find('.bill__amount').text()))).toEqual([
+        '€ 518,50', // 480 + 38,50
+        '−€ 29', // 24 + 5
+        '−€ 3',
+        '€ 486,50',
+      ])
+      expect(rows[3]!.classes()).toContain('bill__row--total')
+    })
+
+    it('writes nothing deducted as a plain zero', async () => {
+      const base = statistics()
+      getMock.mockResolvedValueOnce(
+        statistics('90d', {
+          finance: {
+            ...base.finance,
+            memberships: { ...base.finance.memberships, refunded_cents: 0 },
+            tokens: { ...base.finance.tokens, refunded_cents: 0 },
+          },
+        })
+      )
+      const w = await mountPage()
+
+      const amounts = section(w).find('.bill--statement').findAll('.bill__amount')
+      expect(plain(amounts[1]!.text())).toBe('€ 0')
+    })
+
+    it('links open duplicates and only what is open', async () => {
+      const w = await mountPage()
+
+      const links = section(w).findAll('.status-link')
+      expect(links).toHaveLength(1)
+      expect(plain(links[0]!.text())).toBe('1 Doppelzahlung offen (€ 24)')
+      expect(links[0]!.attributes('href')).toBe('/admin/cancellations')
+      expect(section(w).text()).toContain('Brutto, ohne Zahlungsgebühren.')
+    })
+  })
+
+  describe('Tokens', () => {
+    const section = (w: VueWrapper) => w.find('[aria-labelledby="stats-tokens"]')
+
+    it('shows how tokens moved, in and out', async () => {
+      const w = await mountPage()
+
+      const rows = section(w).findAll('.bill__row')
+      expect(rows.map((r) => r.text())).toEqual([
+        'gekauft+180',
+        'Bonus vergeben+40',
+        'eingesetzt−150',
+        'verfallen−12',
+        'zurückgegeben−20',
+      ])
+      expect(rows[2]!.classes()).toContain('bill__row--minus')
+    })
+
+    it('writes an empty movement as a plain zero', async () => {
+      const base = statistics()
+      getMock.mockResolvedValueOnce(
+        statistics('90d', { token_flow: { ...base.token_flow, expired: 0 } })
+      )
+      const w = await mountPage()
+
+      expect(section(w).findAll('.bill__amount')[3]!.text()).toBe('0')
+    })
+
+    it('splits spending by what it paid for, without empty kinds', async () => {
+      const w = await mountPage()
+
+      expect(
+        section(w)
+          .findAll('.stack__label')
+          .map((l) => l.text())
+      ).toEqual(['Ausleihen', 'Verlängerungen', 'Reservierungen', 'einbehaltene Pfänder'])
+    })
+
+    it('shows the tokens on accounts with their value', async () => {
+      const w = await mountPage()
+
+      const text = section(w).find('.circulating').text().replace(/\s/g, ' ')
+      expect(text).toContain('300')
+      expect(text).toContain('davon 15 Alt-Token ohne Geldwert')
+      expect(text).toContain('€ 142,50 erstattungsfähig')
+      expect(text).toContain('25')
     })
   })
 

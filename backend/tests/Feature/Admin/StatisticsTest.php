@@ -7,11 +7,16 @@ use App\Models\DamageReport;
 use App\Models\Extension;
 use App\Models\Game;
 use App\Models\Loan;
+use App\Models\MembershipCancellation;
+use App\Models\MembershipPayment;
 use App\Models\Newsletter;
 use App\Models\Package;
 use App\Models\PackageLoan;
 use App\Models\PickupLocation;
 use App\Models\Reservation;
+use App\Models\TokenLot;
+use App\Models\TokenPurchase;
+use App\Models\TokenTransaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
@@ -446,6 +451,212 @@ class StatisticsTest extends TestCase
 
         $this->fetch('30d')->assertJsonPath('inventory.return_conditions', [
             'GOOD' => 2, 'WORN' => 1, 'DAMAGED' => 1, 'UNKNOWN' => 1,
+        ]);
+    }
+
+    // ── Finance ────────────────────────────────────────────────────────
+
+    private function membershipPayment(string $type, int $cents, string $status, ?string $capturedAt): MembershipPayment
+    {
+        return MembershipPayment::create([
+            'user_id' => $this->borrower->id,
+            'type' => $type,
+            'provider' => 'mollie',
+            'provider_payment_id' => 'tr_'.uniqid(),
+            'price_cents' => $cents,
+            'currency' => 'EUR',
+            'status' => $status,
+            'captured_at' => $capturedAt,
+        ]);
+    }
+
+    private function tokenPurchase(int $tokens, int $cents, string $status, ?string $capturedAt): TokenPurchase
+    {
+        return TokenPurchase::factory()->create([
+            'user_id' => $this->borrower->id,
+            'token_amount' => $tokens,
+            'price_cents' => $cents,
+            'status' => $status,
+            'captured_at' => $capturedAt,
+        ]);
+    }
+
+    private function cancellation(string $status, int $refundCents, ?string $refundedAt): MembershipCancellation
+    {
+        return MembershipCancellation::create([
+            'user_id' => $this->borrower->id,
+            'previous_role' => 'MEMBER',
+            'tokens_total' => 10,
+            'bonus_tokens_forfeited' => 0,
+            'refund_tokens' => 10,
+            'gross_cents' => $refundCents + 200,
+            'fee_cents' => 200,
+            'refund_cents' => $refundCents,
+            'account_holder' => 'Erika Mustermann',
+            'iban' => 'AT611904300234573201',
+            'status' => $status,
+            'refunded_at' => $refundedAt,
+        ]);
+    }
+
+    public function test_membership_revenue_counts_paid_and_later_refunded_payments_only(): void
+    {
+        $this->membershipPayment('MEMBER', 2400, 'COMPLETED', '2026-06-01 10:00:00');
+        $this->membershipPayment('MEMBER', 2400, 'REFUNDED', '2026-06-02 10:00:00'); // refunded later
+        $this->membershipPayment('SUPPORTER', 1200, 'COMPLETED', '2026-06-03 10:00:00');
+        $this->membershipPayment('RENEWAL', 2400, 'COMPLETED', '2026-06-04 10:00:00');
+        // Not revenue: failed, never paid, duplicates, or outside the period.
+        $this->membershipPayment('MEMBER', 2400, 'FAILED', null);
+        $this->membershipPayment('MEMBER', 2400, 'CREATED', null);
+        $this->membershipPayment('MEMBER', 2400, 'DUPLICATE', '2026-06-05 10:00:00');
+        $this->membershipPayment('MEMBER', 2400, 'DUP_REFUNDED', '2026-06-05 11:00:00');
+        $this->membershipPayment('MEMBER', 2400, 'COMPLETED', '2026-04-01 10:00:00');
+
+        $this->fetch('30d')
+            ->assertJsonPath('finance.currency', 'EUR')
+            ->assertJsonPath('finance.memberships', [
+                'by_type' => [
+                    'MEMBER' => ['count' => 2, 'cents' => 4800],
+                    'SUPPORTER' => ['count' => 1, 'cents' => 1200],
+                    'RENEWAL' => ['count' => 1, 'cents' => 2400],
+                ],
+                'gross_cents' => 8400,
+                'refunded_cents' => 2400,
+            ]);
+    }
+
+    public function test_token_sales_with_their_withdrawals(): void
+    {
+        $this->tokenPurchase(20, 1000, 'COMPLETED', '2026-06-01 10:00:00');
+        $this->tokenPurchase(50, 2250, 'COMPLETED', '2026-06-02 10:00:00');
+        $this->tokenPurchase(20, 1000, 'REFUNDED', '2026-06-03 10:00:00'); // withdrawn
+        $this->tokenPurchase(20, 1000, 'FAILED', null);
+        $this->tokenPurchase(20, 1000, 'COMPLETED', '2026-04-01 10:00:00');
+
+        $this->fetch('30d')->assertJsonPath('finance.tokens', [
+            'count' => 3,
+            'tokens' => 90,
+            'gross_cents' => 4250,
+            'refunded_cents' => 1000,
+        ]);
+    }
+
+    public function test_net_takes_off_refunds_and_cancellation_payouts_per_period(): void
+    {
+        $this->membershipPayment('MEMBER', 2400, 'COMPLETED', '2026-06-01 10:00:00');
+        $this->membershipPayment('MEMBER', 2400, 'REFUNDED', '2026-06-02 10:00:00');
+        $this->tokenPurchase(20, 1000, 'COMPLETED', '2026-06-03 10:00:00');
+        $this->cancellation('REFUNDED', 300, '2026-06-10 10:00:00');
+        $this->cancellation('REFUNDED', 999, '2026-04-10 10:00:00'); // outside
+        // previous period: 2400 in, 500 paid out
+        $this->membershipPayment('RENEWAL', 2400, 'COMPLETED', '2026-05-01 10:00:00');
+        $this->cancellation('REFUNDED', 500, '2026-05-02 10:00:00');
+
+        $this->fetch('30d')
+            ->assertJsonPath('finance.cancellation_payouts_cents', 300)
+            ->assertJsonPath('finance.net_cents', 2400 + 2400 - 2400 + 1000 - 300)
+            ->assertJsonPath('finance.previous_net_cents', 1900);
+    }
+
+    public function test_revenue_series_adds_up_cents_per_bucket(): void
+    {
+        $this->membershipPayment('MEMBER', 2400, 'COMPLETED', '2026-06-01 10:00:00');
+        $this->membershipPayment('RENEWAL', 2400, 'COMPLETED', '2026-06-01 18:00:00');
+        $this->tokenPurchase(20, 1000, 'COMPLETED', '2026-06-02 10:00:00');
+
+        $response = $this->fetch('30d');
+
+        /** @var list<array{start: string, value: int}> $memberships */
+        $memberships = $response->json('finance.series.memberships');
+        $day = array_values(array_filter($memberships, fn (array $p) => $p['start'] === '2026-06-01'));
+        $this->assertSame(4800, $day[0]['value']);
+        $this->assertSame(1000, array_sum(array_column((array) $response->json('finance.series.tokens'), 'value')));
+    }
+
+    public function test_open_duplicates_and_cancellations_without_bank_details(): void
+    {
+        $this->membershipPayment('MEMBER', 2400, 'DUPLICATE', '2025-06-05 10:00:00');
+        $this->membershipPayment('MEMBER', 2400, 'DUP_REFUNDED', '2026-06-05 10:00:00');
+        $this->cancellation('REQUESTED', 450, null);
+        $this->cancellation('REQUESTED', 50, null);
+        $this->cancellation('NO_REFUND', 0, null);
+        $this->cancellation('REFUNDED', 300, '2026-06-10 10:00:00');
+
+        $response = $this->fetch()
+            ->assertJsonPath('finance.open', [
+                'duplicates' => ['count' => 1, 'cents' => 2400],
+                'cancellations' => ['count' => 2, 'cents' => 500],
+            ]);
+
+        $content = (string) $response->getContent();
+        $this->assertStringNotContainsString('AT611904300234573201', $content);
+        $this->assertStringNotContainsString('Mustermann', $content);
+    }
+
+    // ── Tokens ─────────────────────────────────────────────────────────
+
+    public function test_token_flow_in_the_period(): void
+    {
+        $tx = fn (string $type, int $amount, ?int $loanId = null, string $at = '2026-06-05 10:00:00') => TokenTransaction::factory()->create([
+            'user_id' => $this->borrower->id,
+            'type' => $type,
+            'amount' => $amount,
+            'loan_id' => $loanId,
+            'created_at' => $at,
+        ]);
+        $loan = $this->loan();
+
+        $tx('PURCHASE', 50);
+        $tx('BONUS_GRANT', 10);
+        $tx('BORROW', -12);
+        $tx('BORROW', -8);
+        $tx('REFUND', 8, $loan->id); // cancelled loan, tokens back
+        $tx('EXTENSION', -3);
+        $tx('RESERVATION', -1);
+        $tx('LATE_FEE', -2);
+        $tx('DEPOSIT_FORFEIT', -5);
+        $tx('BONUS_EXPIRE', -4);
+        $tx('WITHDRAWAL', -20);
+        $tx('REFUND', -6); // paid out on membership cancellation
+        $tx('DEPOSIT_BLOCK', -5); // holds only
+        $tx('DEPOSIT_RELEASE', 5);
+        $tx('PURCHASE', 99, null, '2026-04-01 10:00:00'); // outside
+
+        $this->fetch('30d')
+            ->assertJsonPath('token_flow.purchased', 50)
+            ->assertJsonPath('token_flow.bonus_granted', 10)
+            ->assertJsonPath('token_flow.spent_by_type', [
+                'BORROW' => 20, 'EXTENSION' => 3, 'RESERVATION' => 1, 'LATE_FEE' => 2, 'DEPOSIT_FORFEIT' => 5,
+            ])
+            ->assertJsonPath('token_flow.spent', 31 - 8)
+            ->assertJsonPath('token_flow.expired', 4)
+            ->assertJsonPath('token_flow.returned', 26);
+    }
+
+    public function test_tokens_circulating_today_with_their_value(): void
+    {
+        $lot = fn (string $kind, int $remaining, int $unitCents, ?string $expiredAt = null, string $source = 'PURCHASE') => TokenLot::create([
+            'user_id' => $this->borrower->id,
+            'kind' => $kind,
+            'source' => $source,
+            'amount' => 50,
+            'remaining' => $remaining,
+            'unit_cents' => $unitCents,
+            'acquired_at' => '2026-05-01 10:00:00',
+            'expired_at' => $expiredAt,
+        ]);
+        $lot(TokenLot::KIND_NORMAL, 20, 50);
+        $lot(TokenLot::KIND_NORMAL, 10, 45);
+        $lot(TokenLot::KIND_NORMAL, 0, 50); // used up
+        $lot(TokenLot::KIND_NORMAL, 8, 0, null, 'LEGACY'); // carried over, worth nothing
+        $lot(TokenLot::KIND_BONUS, 7, 0);
+        $lot(TokenLot::KIND_BONUS, 5, 0, '2026-06-01 00:00:00'); // expired
+
+        $this->fetch()->assertJsonPath('token_flow.circulating', [
+            'normal' => 38,
+            'legacy' => 8,
+            'bonus' => 7,
+            'normal_value_cents' => 20 * 50 + 10 * 45,
         ]);
     }
 

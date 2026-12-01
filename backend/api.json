@@ -8803,6 +8803,194 @@
                                                 "newsletter"
                                             ]
                                         },
+                                        "finance": {
+                                            "type": "object",
+                                            "properties": {
+                                                "currency": {
+                                                    "type": "string",
+                                                    "const": "EUR"
+                                                },
+                                                "net_cents": {
+                                                    "type": "integer"
+                                                },
+                                                "previous_net_cents": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "memberships": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "by_type": {
+                                                            "type": "string"
+                                                        },
+                                                        "gross_cents": {
+                                                            "type": "integer"
+                                                        },
+                                                        "refunded_cents": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "by_type",
+                                                        "gross_cents",
+                                                        "refunded_cents"
+                                                    ]
+                                                },
+                                                "tokens": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "count": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "tokens": {
+                                                            "type": "integer"
+                                                        },
+                                                        "gross_cents": {
+                                                            "type": "integer"
+                                                        },
+                                                        "refunded_cents": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "count",
+                                                        "tokens",
+                                                        "gross_cents",
+                                                        "refunded_cents"
+                                                    ]
+                                                },
+                                                "cancellation_payouts_cents": {
+                                                    "type": "integer"
+                                                },
+                                                "series": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "memberships": {
+                                                            "type": "array",
+                                                            "items": {}
+                                                        },
+                                                        "tokens": {
+                                                            "type": "array",
+                                                            "items": {}
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "memberships",
+                                                        "tokens"
+                                                    ]
+                                                },
+                                                "open": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "duplicates": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer",
+                                                                    "minimum": 0
+                                                                },
+                                                                "cents": {
+                                                                    "type": "integer"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "cents"
+                                                            ]
+                                                        },
+                                                        "cancellations": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer",
+                                                                    "minimum": 0
+                                                                },
+                                                                "cents": {
+                                                                    "type": "integer"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "count",
+                                                                "cents"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "duplicates",
+                                                        "cancellations"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "currency",
+                                                "net_cents",
+                                                "previous_net_cents",
+                                                "memberships",
+                                                "tokens",
+                                                "cancellation_payouts_cents",
+                                                "series",
+                                                "open"
+                                            ]
+                                        },
+                                        "token_flow": {
+                                            "type": "object",
+                                            "properties": {
+                                                "purchased": {
+                                                    "type": "integer"
+                                                },
+                                                "bonus_granted": {
+                                                    "type": "integer"
+                                                },
+                                                "spent": {
+                                                    "type": "number"
+                                                },
+                                                "spent_by_type": {
+                                                    "type": "string"
+                                                },
+                                                "expired": {
+                                                    "type": "string"
+                                                },
+                                                "returned": {
+                                                    "type": "number"
+                                                },
+                                                "circulating": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "normal": {
+                                                            "type": "integer"
+                                                        },
+                                                        "legacy": {
+                                                            "type": "integer",
+                                                            "description": "Balances from before token lots: carried over without a money value\n(no refund claims), so they are part of \"normal\" but not of its value."
+                                                        },
+                                                        "bonus": {
+                                                            "type": "integer"
+                                                        },
+                                                        "normal_value_cents": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "normal",
+                                                        "legacy",
+                                                        "bonus",
+                                                        "normal_value_cents"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "purchased",
+                                                "bonus_granted",
+                                                "spent",
+                                                "spent_by_type",
+                                                "expired",
+                                                "returned",
+                                                "circulating"
+                                            ]
+                                        },
                                         "loans": {
                                             "type": "object",
                                             "properties": {
@@ -9005,6 +9193,8 @@
                                         "generated_at",
                                         "kpis",
                                         "members",
+                                        "finance",
+                                        "token_flow",
                                         "loans",
                                         "inventory"
                                     ]

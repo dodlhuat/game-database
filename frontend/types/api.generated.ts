@@ -6825,6 +6825,56 @@ export interface operations {
                 recipients: number
               }
             }
+            finance: {
+              /** @constant */
+              currency: 'EUR'
+              net_cents: number
+              previous_net_cents: number | null
+              memberships: {
+                by_type: string
+                gross_cents: number
+                refunded_cents: number
+              }
+              tokens: {
+                count: number
+                tokens: number
+                gross_cents: number
+                refunded_cents: number
+              }
+              cancellation_payouts_cents: number
+              series: {
+                memberships: unknown[]
+                tokens: unknown[]
+              }
+              open: {
+                duplicates: {
+                  count: number
+                  cents: number
+                }
+                cancellations: {
+                  count: number
+                  cents: number
+                }
+              }
+            }
+            token_flow: {
+              purchased: number
+              bonus_granted: number
+              spent: number
+              spent_by_type: string
+              expired: string
+              returned: number
+              circulating: {
+                normal: number
+                /**
+                 * @description Balances from before token lots: carried over without a money value
+                 *     (no refund claims), so they are part of "normal" but not of its value.
+                 */
+                legacy: number
+                bonus: number
+                normal_value_cents: number
+              }
+            }
             loans: {
               series: {
                 single: unknown[]

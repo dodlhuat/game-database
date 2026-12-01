@@ -144,3 +144,20 @@ export function shares(values: number[]): number[] {
   const total = values.reduce((sum, v) => sum + v, 0)
   return values.map((v) => (total === 0 ? 0 : (v / total) * 100))
 }
+
+/** 2400 → "€ 24", 2250 → "€ 22,50" (de-AT puts the sign in front). */
+export function formatMoney(cents: number): string {
+  const whole = cents % 100 === 0
+  return (cents / 100).toLocaleString(LOCALE, {
+    style: 'currency',
+    currency: 'EUR',
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  })
+}
+
+/** "+€ 24", "−€ 3,50", "±€ 0" for a change in cents. */
+export function formatMoneyDiff(cents: number): string {
+  if (cents === 0) return `±${formatMoney(0)}`
+  return `${cents > 0 ? '+' : '−'}${formatMoney(Math.abs(cents))}`
+}

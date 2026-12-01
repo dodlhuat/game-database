@@ -538,6 +538,209 @@
               </div>
             </section>
 
+            <!-- ── Finanzen ───────────────────────────────────────── -->
+            <section class="block reveal" style="--i: 5" aria-labelledby="stats-finance">
+              <header class="block__head">
+                <span class="block__index" aria-hidden="true">04</span>
+                <h2 id="stats-finance" class="block__title">
+                  {{ $t('admin.statistics.finance.title') }}
+                </h2>
+              </header>
+
+              <dl class="figures figures--ledger">
+                <div class="figures__item figures__item--net">
+                  <dt>{{ $t('admin.statistics.finance.net') }}</dt>
+                  <dd>{{ formatMoney(stats.finance.net_cents) }}</dd>
+                  <DeltaChip :kpi="netKpi" money class="figures__delta" />
+                </div>
+                <div class="figures__item">
+                  <dt>{{ $t('admin.statistics.finance.memberships') }}</dt>
+                  <dd>{{ formatMoney(stats.finance.memberships.gross_cents) }}</dd>
+                  <span v-if="stats.finance.memberships.refunded_cents" class="figures__sub">{{
+                    $t('admin.statistics.finance.refunded', {
+                      amount: formatMoney(stats.finance.memberships.refunded_cents),
+                    })
+                  }}</span>
+                </div>
+                <div class="figures__item">
+                  <dt>{{ $t('admin.statistics.finance.tokens') }}</dt>
+                  <dd>{{ formatMoney(stats.finance.tokens.gross_cents) }}</dd>
+                  <span class="figures__sub">{{
+                    $t(
+                      'admin.statistics.finance.token_packs',
+                      {
+                        n: formatCount(stats.finance.tokens.count),
+                        tokens: formatCount(stats.finance.tokens.tokens),
+                      },
+                      stats.finance.tokens.count
+                    )
+                  }}</span>
+                </div>
+              </dl>
+
+              <div class="panel panel--chart">
+                <h3 class="panel__title">{{ financeChartLabel }}</h3>
+                <UiChart
+                  class="chart-finance"
+                  type="column"
+                  stacked
+                  :series="financeSeries"
+                  :label="financeChartLabel"
+                  :height="220"
+                  :y-min="0"
+                  :y-max="financeAxisMax"
+                />
+              </div>
+
+              <div class="pair">
+                <div class="panel">
+                  <h3 class="panel__title">{{ $t('admin.statistics.finance.by_type') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.finance.by_type_hint') }}</p>
+                  <ul class="bill">
+                    <li v-for="row in membershipRows" :key="row.type" class="bill__row">
+                      <span class="bill__label">{{ row.label }}</span>
+                      <span class="bill__count">{{
+                        $t('admin.statistics.finance.type_count', { n: formatCount(row.count) })
+                      }}</span>
+                      <span class="bill__amount">{{ formatMoney(row.cents) }}</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div class="panel">
+                  <h3 class="panel__title">{{ $t('admin.statistics.finance.statement') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.finance.statement_hint') }}</p>
+                  <ul class="bill bill--statement">
+                    <li class="bill__row">
+                      <span class="bill__label">{{
+                        $t('admin.statistics.finance.statement_income')
+                      }}</span>
+                      <span class="bill__amount">{{ formatMoney(statement.income) }}</span>
+                    </li>
+                    <li class="bill__row bill__row--minus">
+                      <span class="bill__label">{{
+                        $t('admin.statistics.finance.statement_refunds')
+                      }}</span>
+                      <span class="bill__amount">{{ deduction(statement.refunds) }}</span>
+                    </li>
+                    <li class="bill__row bill__row--minus">
+                      <span class="bill__label">{{
+                        $t('admin.statistics.finance.statement_payouts')
+                      }}</span>
+                      <span class="bill__amount">{{ deduction(statement.payouts) }}</span>
+                    </li>
+                    <li class="bill__row bill__row--total">
+                      <span class="bill__label">{{ $t('admin.statistics.finance.net') }}</span>
+                      <span class="bill__amount">{{ formatMoney(stats.finance.net_cents) }}</span>
+                    </li>
+                  </ul>
+                  <div v-if="openDuplicates.count || openCancellations.count" class="status-links">
+                    <NuxtLink
+                      v-if="openDuplicates.count"
+                      to="/admin/cancellations"
+                      class="status-link status-link--amber"
+                    >
+                      <span class="status-link__text">{{
+                        $t(
+                          'admin.statistics.finance.open_duplicates',
+                          { n: openDuplicates.count, amount: formatMoney(openDuplicates.cents) },
+                          openDuplicates.count
+                        )
+                      }}</span>
+                    </NuxtLink>
+                    <NuxtLink
+                      v-if="openCancellations.count"
+                      to="/admin/cancellations"
+                      class="status-link status-link--amber"
+                    >
+                      <span class="status-link__text">{{
+                        $t(
+                          'admin.statistics.finance.open_cancellations',
+                          {
+                            n: openCancellations.count,
+                            amount: formatMoney(openCancellations.cents),
+                          },
+                          openCancellations.count
+                        )
+                      }}</span>
+                    </NuxtLink>
+                  </div>
+                </div>
+              </div>
+              <p class="figures__note">{{ $t('admin.statistics.finance.note') }}</p>
+            </section>
+
+            <!-- ── Tokens ─────────────────────────────────────────── -->
+            <section class="block reveal" style="--i: 6" aria-labelledby="stats-tokens">
+              <header class="block__head">
+                <span class="block__index" aria-hidden="true">05</span>
+                <h2 id="stats-tokens" class="block__title">
+                  {{ $t('admin.statistics.tokens.title') }}
+                </h2>
+              </header>
+
+              <div class="pair">
+                <div class="panel">
+                  <h3 class="panel__title">{{ $t('admin.statistics.tokens.flow') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.tokens.flow_hint') }}</p>
+                  <ul class="bill bill--tokens">
+                    <li
+                      v-for="row in tokenFlowRows"
+                      :key="row.key"
+                      class="bill__row"
+                      :class="{ 'bill__row--minus': row.sign < 0 }"
+                    >
+                      <span class="bill__label">{{ row.label }}</span>
+                      <span class="bill__amount">{{
+                        row.value ? formatDiff(row.sign * row.value) : '0'
+                      }}</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div class="panel">
+                  <h3 class="panel__title">{{ $t('admin.statistics.tokens.spent_by_type') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.tokens.spent_by_type_hint') }}</p>
+                  <StackBar v-if="spendSegments.length" :segments="spendSegments" />
+                  <p v-else class="panel__empty">{{ $t('admin.statistics.tokens.spent_empty') }}</p>
+                </div>
+              </div>
+
+              <div class="panel panel--wide circulating">
+                <div>
+                  <h3 class="panel__title">{{ $t('admin.statistics.tokens.circulating') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.tokens.circulating_hint') }}</p>
+                </div>
+                <div class="circulating__figure">
+                  <p class="kpi__value">{{ formatCount(stats.token_flow.circulating.normal) }}</p>
+                  <p class="panel__more">
+                    {{ $t('admin.statistics.tokens.circulating_normal') }}
+                    <template v-if="stats.token_flow.circulating.legacy">
+                      ·
+                      {{
+                        $t('admin.statistics.tokens.circulating_legacy', {
+                          n: formatCount(stats.token_flow.circulating.legacy),
+                        })
+                      }}
+                    </template>
+                  </p>
+                  <p class="circulating__value">
+                    {{
+                      $t('admin.statistics.tokens.circulating_value', {
+                        amount: formatMoney(stats.token_flow.circulating.normal_value_cents),
+                      })
+                    }}
+                  </p>
+                </div>
+                <div class="circulating__figure">
+                  <p class="kpi__value circulating__bonus">
+                    {{ formatCount(stats.token_flow.circulating.bonus) }}
+                  </p>
+                  <p class="panel__more">{{ $t('admin.statistics.tokens.circulating_bonus') }}</p>
+                </div>
+              </div>
+            </section>
+
             <p class="stats-footnote">
               {{ $t('admin.statistics.generated', { time: generatedTime }) }}
             </p>
@@ -776,6 +979,93 @@ const newsletterSentText = computed(() => {
   )
 })
 
+// ── Finanzen & Tokens ──
+
+const netKpi = computed(() => ({
+  value: stats.value?.finance.net_cents ?? 0,
+  previous: stats.value?.finance.previous_net_cents ?? null,
+}))
+
+const financeChartLabel = computed(() =>
+  t('admin.statistics.finance.chart', { bucket: bucketWord.value })
+)
+
+// The chart shows euros; the API speaks cents.
+const financeAxisMax = computed(() => {
+  const s = stats.value?.finance.series
+  if (!s) return undefined
+  return countAxisMax(Math.max(0, ...sumSeries(s.memberships, s.tokens).map((c) => c / 100)))
+})
+
+const financeSeries = computed(() => {
+  const s = stats.value
+  if (!s) return []
+  const any = financeAxisMax.value !== undefined
+  const euros = (points: typeof s.finance.series.tokens) =>
+    any ? chartPoints(points, s.bucket).map((p) => ({ ...p, value: p.value / 100 })) : []
+  return [
+    { name: t('admin.statistics.finance.memberships'), data: euros(s.finance.series.memberships) },
+    { name: t('admin.statistics.finance.tokens'), data: euros(s.finance.series.tokens) },
+  ]
+})
+
+const membershipRows = computed(() => {
+  const byType = stats.value?.finance.memberships.by_type
+  if (!byType) return []
+  return (['MEMBER', 'SUPPORTER', 'RENEWAL'] as const).map((type) => ({
+    type,
+    label: t(`admin.statistics.finance.types.${type}`),
+    ...byType[type],
+  }))
+})
+
+/** Eingänge − Erstattungen − Auszahlungen = netto (matches net_cents). */
+const statement = computed(() => {
+  const f = stats.value?.finance
+  if (!f) return { income: 0, refunds: 0, payouts: 0 }
+  return {
+    income: f.memberships.gross_cents + f.tokens.gross_cents,
+    refunds: f.memberships.refunded_cents + f.tokens.refunded_cents,
+    payouts: f.cancellation_payouts_cents,
+  }
+})
+
+/** "−€ 29" for a deduction in the statement; nothing deducted is just "€ 0". */
+function deduction(cents: number): string {
+  return cents ? formatMoneyDiff(-cents) : formatMoney(0)
+}
+
+const openDuplicates = computed(
+  () => stats.value?.finance.open.duplicates ?? { count: 0, cents: 0 }
+)
+const openCancellations = computed(
+  () => stats.value?.finance.open.cancellations ?? { count: 0, cents: 0 }
+)
+
+const tokenFlowRows = computed(() => {
+  const f = stats.value?.token_flow
+  if (!f) return []
+  return [
+    { key: 'purchased', sign: 1, value: f.purchased },
+    { key: 'bonus_granted', sign: 1, value: f.bonus_granted },
+    { key: 'spent', sign: -1, value: f.spent },
+    { key: 'expired', sign: -1, value: f.expired },
+    { key: 'returned', sign: -1, value: f.returned },
+  ].map((row) => ({ ...row, label: t(`admin.statistics.tokens.${row.key}`) }))
+})
+
+const SPEND_TYPES = ['BORROW', 'EXTENSION', 'RESERVATION', 'LATE_FEE', 'DEPOSIT_FORFEIT'] as const
+
+const spendSegments = computed(() => {
+  const byType = stats.value?.token_flow.spent_by_type
+  if (!byType) return []
+  return SPEND_TYPES.map((type) => ({
+    key: `spend-${type.toLowerCase().replace('_', '-')}`,
+    label: t(`admin.statistics.tokens.types.${type}`),
+    value: byType[type],
+  })).filter((s) => s.value > 0)
+})
+
 const pendingCount = computed(() => stats.value?.members.status.PENDING ?? 0)
 const suspendedCount = computed(() => stats.value?.members.status.SUSPENDED ?? 0)
 const topMax = computed(() =>
@@ -813,19 +1103,29 @@ function shelfMeta(game: AdminStatistics['loans']['shelf_warmers'][number]): str
  * "+7 · vorher 35", tinted by direction. Without a previous period (range
  * "all") there is nothing to compare, so nothing is shown.
  */
-const DeltaChip: FunctionalComponent<{ kpi: StatisticsKpi }> = ({ kpi }) => {
+const DeltaChip: FunctionalComponent<{ kpi: StatisticsKpi; money?: boolean }> = ({
+  kpi,
+  money,
+}) => {
   const delta = kpiDelta(kpi)
   if (!delta) return null
   return h('p', { class: ['delta', `delta--${delta.direction}`] }, [
-    h('span', { class: 'delta__diff' }, formatDiff(delta.diff)),
+    h(
+      'span',
+      { class: 'delta__diff' },
+      money ? formatMoneyDiff(delta.diff) : formatDiff(delta.diff)
+    ),
     h(
       'span',
       { class: 'delta__prev' },
-      t('admin.statistics.kpi.previous', { n: formatCount(kpi.previous ?? 0) })
+      t('admin.statistics.kpi.previous', {
+        n: money ? formatMoney(kpi.previous ?? 0) : formatCount(kpi.previous ?? 0),
+      })
     ),
   ])
 }
-DeltaChip.props = ['kpi']
+// Typed, so a bare `money` attribute becomes true (an array would pass "").
+DeltaChip.props = { kpi: { type: Object, required: true }, money: Boolean }
 
 interface Segment {
   key: string
@@ -1980,6 +2280,120 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   @media (min-width: $bp-lg) {
     grid-column: 1 / -1;
   }
+}
+
+// ─── Finanzen & Tokens ─────────────────────────────────────────────
+.chart-finance {
+  --chart-color-1: var(--accent-color);
+  --chart-color-2: color-mix(in srgb, var(--accent-color) 35%, var(--secondary-text));
+}
+
+.figures__item--net dd {
+  color: $accent;
+}
+
+// A small receipt: labels left, amounts right in tabular figures.
+.bill {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bill__row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  font-size: 0.85rem;
+
+  & + & {
+    border-top: 1px dashed color-mix(in srgb, var(--divider) 70%, transparent);
+  }
+
+  &--minus .bill__amount {
+    color: var(--secondary-text);
+  }
+}
+
+// Same weight as ".bill__row + .bill__row" above, and later, so its line wins.
+.bill .bill__row--total {
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--primary-text);
+  font-weight: 800;
+
+  .bill__amount {
+    color: $accent;
+  }
+}
+
+.bill__label {
+  color: var(--primary-text);
+}
+
+.bill__count {
+  font-size: 0.75rem;
+  color: var(--secondary-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.bill__amount {
+  grid-column: 3;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--primary-text);
+}
+
+:deep(.stack__seg--spend-borrow) {
+  background: var(--accent-color);
+}
+
+:deep(.stack__seg--spend-extension) {
+  background: color-mix(in srgb, var(--accent-color) 70%, var(--secondary-background));
+}
+
+:deep(.stack__seg--spend-reservation) {
+  background: color-mix(in srgb, var(--accent-color) 42%, var(--secondary-background));
+}
+
+:deep(.stack__seg--spend-late-fee) {
+  background: color-mix(in srgb, var(--error-text) 60%, var(--secondary-background));
+}
+
+:deep(.stack__seg--spend-deposit-forfeit) {
+  background: var(--error-text);
+}
+
+.circulating {
+  display: grid;
+  gap: 0.75rem;
+
+  .panel__hint {
+    margin-bottom: 0;
+  }
+
+  @media (min-width: $bp-md) {
+    grid-template-columns: 1.2fr 1fr 1fr;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  @media (min-width: $bp-lg) {
+    grid-column: 1 / -1;
+  }
+}
+
+.circulating__bonus {
+  color: var(--secondary-text);
+}
+
+.circulating__value {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: $accent;
 }
 
 // ─── States ────────────────────────────────────────────────────────
