@@ -218,6 +218,9 @@ final class StatisticsService
 
         $average = $this->returnedLoans($start, $end)
             ->whereNotNull('loans.handed_out_at')
+            // Loans older than handout tracking got their creation time as
+            // handout; a back-dated one would come out negative.
+            ->whereColumn('loans.returned_at', '>=', 'loans.handed_out_at')
             ->selectRaw("AVG({$seconds}) as average")
             ->value('average');
 

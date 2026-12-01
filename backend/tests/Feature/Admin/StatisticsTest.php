@@ -258,6 +258,21 @@ class StatisticsTest extends TestCase
             ->assertJsonPath('loans.overdue_rate', 0.5);
     }
 
+    public function test_duration_skips_loans_handed_out_after_their_return(): void
+    {
+        // Loans from before handout tracking got their creation time as
+        // handout; for back-dated ones that lies after the return.
+        $this->loan([
+            'start_date' => '2026-05-20',
+            'due_date' => '2026-06-14',
+            'handed_out_at' => '2026-06-15 10:00:00',
+            'returned_at' => '2026-06-02 10:00:00',
+            'status' => 'RETURNED',
+        ]);
+
+        $this->fetch('30d')->assertJsonPath('loans.avg_duration_days', null);
+    }
+
     public function test_rates_are_null_without_data(): void
     {
         $this->fetch()

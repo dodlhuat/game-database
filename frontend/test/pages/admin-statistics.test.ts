@@ -18,9 +18,20 @@ mockNuxtImport('useDialogs', () => {
 
 // The chart itself is covered by the UiChart tests; here it only matters
 // what the page hands it.
-const charts: { label?: string; series: { name: string; data: unknown[] }[] }[] = []
+const charts: { label?: string; yMax?: number; series: { name: string; data: unknown[] }[] }[] = []
 const ChartStub = defineComponent({
-  props: ['type', 'series', 'label', 'height', 'stacked', 'showLegend', 'showGrid', 'yMin'],
+  props: [
+    'type',
+    'series',
+    'label',
+    'height',
+    'stacked',
+    'showLegend',
+    'showGrid',
+    'yMin',
+    'yMax',
+    'curve',
+  ],
   setup(props) {
     charts.push(props as (typeof charts)[number])
     return () => h('div', { class: 'chart-stub', 'data-label': props.label })
@@ -271,6 +282,40 @@ describe('admin/statistics.vue', () => {
       { label: 'Ludothek', value: 60 },
       { label: 'Ohne Abholort', value: 5 },
     ])
+  })
+
+  it('gives counts whole-number axes that fit stacked columns', async () => {
+    await mountPage()
+
+    // single + package peak at 13 in one week → ticks of 3 up to 15
+    expect(charts.find((c) => c.label === 'Ausleihen pro Woche')!.yMax).toBe(15)
+    expect(charts.find((c) => c.label === 'Neuanmeldungen pro Woche')!.yMax).toBe(5)
+  })
+
+  it('hands basix no points when nothing happened, so it shows its empty state', async () => {
+    const zero = (points: { start: string; value: number }[]) =>
+      points.map((p) => ({ ...p, value: 0 }))
+    const base = statistics()
+    getMock.mockResolvedValueOnce(
+      statistics('90d', {
+        members: { ...base.members, registrations_series: zero(base.members.registrations_series) },
+        loans: {
+          ...base.loans,
+          series: {
+            single: zero(base.loans.series.single),
+            package: zero(base.loans.series.package),
+          },
+        },
+      })
+    )
+    const w = await mountPage()
+
+    const loans = charts.find((c) => c.label === 'Ausleihen pro Woche')!
+    expect(loans.series.map((s) => s.data)).toEqual([[], []])
+    expect(loans.yMax).toBeUndefined()
+    expect(charts.find((c) => c.label === 'Neuanmeldungen pro Woche')!.series[0]!.data).toEqual([])
+    // no flat line along the bottom of the lead card either
+    expect(w.find('.lead__spark').exists()).toBe(false)
   })
 
   it('splits members by role and recent activity', async () => {

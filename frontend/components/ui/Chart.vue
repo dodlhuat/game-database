@@ -76,6 +76,32 @@ const containerRef = ref<HTMLElement | null>(null)
 let ChartCtor: typeof ChartClass | null = null
 let chart: ChartClass | null = null
 let disposed = false
+let labelObserver: MutationObserver | null = null
+
+/**
+ * basix prints every x-axis label, which overlaps on phones or with many
+ * buckets. Hide all but every n-th one; the tooltips keep every label.
+ * basix re-renders on resize, so this runs after each render.
+ */
+function thinXLabels() {
+  const el = containerRef.value
+  if (!el) return
+  const labels = [
+    ...el.querySelectorAll<SVGTextElement>('text.chart-axis-label[text-anchor="middle"]'),
+  ]
+  if (labels.length < 3) return
+  const xs = labels.map((l) => Number(l.getAttribute('x')))
+  const spacing = (xs[xs.length - 1]! - xs[0]!) / (labels.length - 1)
+  const widest = Math.max(
+    ...labels.map((l) =>
+      typeof l.getComputedTextLength === 'function' ? l.getComputedTextLength() : 0
+    )
+  )
+  const step = labelStep(spacing, widest)
+  labels.forEach((l, i) => {
+    l.style.visibility = i % step === 0 ? '' : 'hidden'
+  })
+}
 
 /** Plain copies, so basix never holds on to Vue proxies. */
 function plainSeries(): ChartSeries[] {
@@ -118,11 +144,19 @@ onMounted(async () => {
   // The component may have unmounted while the import was pending.
   if (disposed) return
   ChartCtor = Chart
+  // basix swaps the container's children on every render; only that is
+  // watched, so hiding labels below never triggers it again.
+  if (containerRef.value) {
+    labelObserver = new MutationObserver(thinXLabels)
+    labelObserver.observe(containerRef.value, { childList: true })
+  }
   build()
 })
 
 onBeforeUnmount(() => {
   disposed = true
+  labelObserver?.disconnect()
+  labelObserver = null
   chart?.destroy()
   chart = null
 })

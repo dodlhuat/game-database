@@ -65,7 +65,10 @@
           <div class="stats-body" :class="{ 'is-refreshing': loading }" :aria-busy="loading">
             <!-- ── Lead: loans with sparkline ──────────────────────── -->
             <article class="lead reveal" style="--i: 0">
+              <!-- Keyed by range, so the reveal plays again on every switch. -->
               <svg
+                v-if="spark.line"
+                :key="range"
                 class="lead__spark"
                 viewBox="0 0 300 90"
                 preserveAspectRatio="none"
@@ -77,8 +80,8 @@
                     <stop offset="100%" stop-color="var(--accent-color)" stop-opacity="0" />
                   </linearGradient>
                 </defs>
-                <path :key="`a-${range}`" class="lead__spark-area" :d="spark.area" />
-                <path :key="`l-${range}`" class="lead__spark-line" :d="spark.line" pathLength="1" />
+                <path class="lead__spark-area" :d="spark.area" />
+                <path class="lead__spark-line" :d="spark.line" />
               </svg>
 
               <p class="lead__label">{{ $t('admin.statistics.kpi.loans') }}</p>
@@ -151,9 +154,11 @@
                   type="area"
                   :series="registrationsSeries"
                   :label="registrationsChartLabel"
+                  curve="linear"
                   :height="200"
                   :show-legend="false"
                   :y-min="0"
+                  :y-max="registrationsAxisMax"
                 />
               </div>
 
@@ -174,14 +179,18 @@
                       to="/admin/users?status=PENDING"
                       class="status-link status-link--amber"
                     >
-                      {{ $t('admin.statistics.members.pending', pendingCount) }}
+                      <span class="status-link__text">{{
+                        $t('admin.statistics.members.pending', pendingCount)
+                      }}</span>
                     </NuxtLink>
                     <NuxtLink
                       v-if="suspendedCount"
                       to="/admin/users?status=SUSPENDED"
                       class="status-link"
                     >
-                      {{ $t('admin.statistics.members.suspended', { n: suspendedCount }) }}
+                      <span class="status-link__text">{{
+                        $t('admin.statistics.members.suspended', { n: suspendedCount })
+                      }}</span>
                     </NuxtLink>
                   </div>
                 </div>
@@ -207,6 +216,7 @@
                   :label="loansChartLabel"
                   :height="220"
                   :y-min="0"
+                  :y-max="loansAxisMax"
                 />
               </div>
 
@@ -270,9 +280,9 @@
                     >
                       <span class="rank__pos">{{ i + 1 }}</span>
                       <div class="rank__main">
-                        <NuxtLink :to="`/games/${game.slug}`" class="rank__title">{{
-                          game.title
-                        }}</NuxtLink>
+                        <NuxtLink :to="`/games/${game.slug}`" class="rank__link"
+                          ><span class="rank__title">{{ game.title }}</span></NuxtLink
+                        >
                         <span class="rank__bar" aria-hidden="true">
                           <span
                             class="rank__bar-fill"
@@ -309,9 +319,9 @@
                         aria-hidden="true"
                       />
                       <div class="dust__main">
-                        <NuxtLink :to="`/games/${game.slug}`" class="dust__title">{{
-                          game.title
-                        }}</NuxtLink>
+                        <NuxtLink :to="`/games/${game.slug}`" class="dust__link"
+                          ><span class="dust__title">{{ game.title }}</span></NuxtLink
+                        >
                         <span class="dust__meta">{{ shelfMeta(game) }}</span>
                       </div>
                     </li>
@@ -330,9 +340,9 @@
                       :key="game.game_id"
                       class="queue__item"
                     >
-                      <NuxtLink :to="`/games/${game.slug}`" class="queue__title">{{
-                        game.title
-                      }}</NuxtLink>
+                      <NuxtLink :to="`/games/${game.slug}`" class="queue__link"
+                        ><span class="queue__title">{{ game.title }}</span></NuxtLink
+                      >
                       <span class="queue__dots" aria-hidden="true">
                         <span v-for="n in Math.min(game.waiting, 6)" :key="n" class="queue__dot" />
                       </span>
@@ -358,6 +368,7 @@
                     :height="Math.max(120, stats.loans.by_location.length * 44)"
                     :show-legend="false"
                     :show-grid="false"
+                    :y-max="locationsAxisMax"
                   />
                   <p v-else class="panel__empty">{{ $t('admin.statistics.loans.empty') }}</p>
                 </div>
@@ -456,8 +467,18 @@ const loansChartLabel = computed(() =>
 const spark = computed(() => {
   const s = stats.value
   if (!s) return { line: '', area: '' }
-  return sparklinePaths(sumSeries(s.loans.series.single, s.loans.series.package), 300, 90)
+  const values = sumSeries(s.loans.series.single, s.loans.series.package)
+  // Without any loans a flat line at the bottom would read as a progress bar.
+  if (!values.some((v) => v > 0)) return { line: '', area: '' }
+  return sparklinePaths(values, 300, 90)
 })
+
+// A series of zeros is no data: basix then shows its empty state instead of
+// a flat line on an axis labelled "0" six times.
+const registrationValues = computed(
+  () => stats.value?.members.registrations_series.map((p) => p.value) ?? []
+)
+const registrationsAxisMax = computed(() => countAxisMax(Math.max(0, ...registrationValues.value)))
 
 const registrationsSeries = computed(() => {
   const s = stats.value
@@ -465,25 +486,37 @@ const registrationsSeries = computed(() => {
   return [
     {
       name: t('admin.statistics.kpi.registrations'),
-      data: chartPoints(s.members.registrations_series, s.bucket),
+      data: registrationsAxisMax.value ? chartPoints(s.members.registrations_series, s.bucket) : [],
     },
   ]
+})
+
+// Stacked columns: the axis has to fit both series on top of each other.
+const loansAxisMax = computed(() => {
+  const s = stats.value
+  if (!s) return undefined
+  return countAxisMax(Math.max(0, ...sumSeries(s.loans.series.single, s.loans.series.package)))
 })
 
 const loanSeries = computed(() => {
   const s = stats.value
   if (!s) return []
+  const any = loansAxisMax.value !== undefined
   return [
     {
       name: t('admin.statistics.loans.single'),
-      data: chartPoints(s.loans.series.single, s.bucket),
+      data: any ? chartPoints(s.loans.series.single, s.bucket) : [],
     },
     {
       name: t('admin.statistics.loans.package'),
-      data: chartPoints(s.loans.series.package, s.bucket),
+      data: any ? chartPoints(s.loans.series.package, s.bucket) : [],
     },
   ]
 })
+
+const locationsAxisMax = computed(() =>
+  countAxisMax(Math.max(0, ...(stats.value?.loans.by_location.map((l) => l.count) ?? [])))
+)
 
 const locationSeries = computed(() => [
   {
@@ -849,11 +882,14 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     width: 100%;
     height: 58%;
     z-index: -1;
+    // Uncovered left to right. (Drawing the stroke via pathLength and a
+    // dash offset broke off halfway: Chrome measures the dash in screen
+    // space under vector-effect: non-scaling-stroke.)
+    animation: spark-reveal 1.3s $ease-out 0.15s both;
   }
 
   &__spark-area {
     fill: url(#lead-spark-fill);
-    animation: bx-spark-fade 1s ease 0.25s both;
   }
 
   &__spark-line {
@@ -863,9 +899,6 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     stroke-linejoin: round;
     stroke-linecap: round;
     vector-effect: non-scaling-stroke;
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-    animation: spark-draw 1.2s $ease-out 0.15s forwards;
   }
 
   &__label {
@@ -904,21 +937,20 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   @media (min-width: $bp-lg) {
     grid-row: span 1;
     min-height: 100%;
+
+    // The card grows with the KPI column; keep the curve clear of the text.
+    .lead__spark {
+      height: 48%;
+    }
   }
 }
 
-@keyframes spark-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes bx-spark-fade {
+@keyframes spark-reveal {
   from {
-    opacity: 0;
+    clip-path: inset(0 100% 0 0);
   }
   to {
-    opacity: 1;
+    clip-path: inset(0 0 0 0);
   }
 }
 
@@ -963,6 +995,8 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   gap: 0.75rem;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+  // Snap to the padded edge, or the first card gets scrolled flush left.
+  scroll-padding-inline: 1.25rem;
   // Let the strip bleed to the screen edge on phones.
   margin: 0 -1.25rem;
   padding: 0 1.25rem 0.25rem;
@@ -1240,28 +1274,37 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   margin-top: 0.9rem;
 }
 
-// Scoped selector with the element name to beat the global amber link rule.
-a.status-link {
+// The global link rule (index.scss) paints every <a> amber and outranks any
+// scoped class, so the colour sits on the inner span instead.
+.status-link {
   padding: 0.3rem 0.65rem;
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 600;
   text-decoration: none;
-  color: var(--secondary-text);
   border: 1px solid var(--divider);
-  transition:
-    border-color 0.15s,
-    color 0.15s;
+  transition: border-color 0.15s;
+
+  &__text {
+    color: var(--secondary-text);
+    transition: color 0.15s;
+  }
 
   &:hover {
-    color: var(--primary-text);
     border-color: var(--secondary-text);
+
+    .status-link__text {
+      color: var(--primary-text);
+    }
   }
 
   &--amber {
-    color: $accent;
     border-color: color-mix(in srgb, var(--accent-color) 40%, transparent);
     background: $accent-soft;
+
+    .status-link__text {
+      color: $accent;
+    }
   }
 }
 
@@ -1427,18 +1470,28 @@ a.status-link {
   min-width: 0;
 }
 
-a.rank__title,
-a.dust__title,
-a.queue__title {
+// Game links: colour on the inner span, see .status-link.
+.rank__link,
+.dust__link,
+.queue__link {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--primary-text);
   text-decoration: none;
+}
 
-  &:hover {
+.rank__title,
+.dust__title,
+.queue__title {
+  color: var(--primary-text);
+  transition: color 0.15s;
+
+  .rank__link:hover &,
+  .dust__link:hover &,
+  .queue__link:hover & {
     color: $accent;
   }
 }
