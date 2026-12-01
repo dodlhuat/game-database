@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\Copy;
+use App\Models\DamageReport;
 use App\Models\Extension;
 use App\Models\Game;
 use App\Models\Loan;
@@ -320,6 +321,104 @@ class StatisticsTest extends TestCase
         $this->fetch('30d')->assertJsonPath('loans.by_location', [
             ['location_id' => $location->id, 'location' => 'Ludothek', 'count' => 3],
             ['location_id' => null, 'location' => null, 'count' => 1],
+        ]);
+    }
+
+    // ── Inventory ──────────────────────────────────────────────────────
+
+    public function test_inventory_counts_active_games_copies_and_additions(): void
+    {
+        Game::factory()->create(['created_at' => '2026-06-10 09:00:00']);
+        Game::factory()->create(['created_at' => '2026-05-01 09:00:00']); // previous period
+        Game::factory()->create(['created_at' => '2025-01-01 09:00:00']);
+        Game::factory()->inactive()->create(['created_at' => '2026-06-10 09:00:00']);
+        Copy::factory()->create(['created_at' => '2026-06-11 09:00:00']); // brings its own active game
+        Copy::factory()->locked()->create(['created_at' => '2025-01-01 09:00:00']);
+
+        $this->fetch('30d')
+            ->assertJsonPath('inventory.games', ['value' => 5, 'added' => 3, 'added_previous' => 1])
+            ->assertJsonPath('inventory.copies', ['value' => 2, 'added' => 1, 'added_previous' => 0])
+            ->assertJsonPath('inventory.by_condition', [
+                'NEW' => 1, 'VERY_GOOD' => 0, 'GOOD' => 0, 'REVIEW' => 0, 'DAMAGED' => 0, 'LOCKED' => 1,
+            ]);
+    }
+
+    public function test_unavailable_games_name_the_most_hopeful_reason(): void
+    {
+        $review = Game::factory()->create(['title' => 'B Review']);
+        Copy::factory()->create(['game_id' => $review->id, 'condition' => 'REVIEW']);
+        Copy::factory()->damaged()->create(['game_id' => $review->id]);
+
+        $damaged = Game::factory()->create(['title' => 'C Damaged']);
+        Copy::factory()->damaged()->create(['game_id' => $damaged->id]);
+        Copy::factory()->locked()->create(['game_id' => $damaged->id]);
+
+        $locked = Game::factory()->create(['title' => 'D Locked']);
+        Copy::factory()->locked()->create(['game_id' => $locked->id]);
+
+        $empty = Game::factory()->create(['title' => 'A Empty']);
+
+        // Borrowable through one good copy, or not offered at all: not listed.
+        $fine = Game::factory()->create(['title' => 'E Fine']);
+        Copy::factory()->locked()->create(['game_id' => $fine->id]);
+        Copy::factory()->create(['game_id' => $fine->id, 'condition' => 'GOOD']);
+        Game::factory()->inactive()->create(['title' => 'F Inactive']);
+
+        $this->fetch()
+            ->assertJsonPath('inventory.unavailable_games.total', 4)
+            ->assertJsonPath('inventory.unavailable_games.games', [
+                ['game_id' => $empty->id, 'title' => 'A Empty', 'slug' => $empty->slug, 'reason' => 'NO_COPY'],
+                ['game_id' => $review->id, 'title' => 'B Review', 'slug' => $review->slug, 'reason' => 'REVIEW'],
+                ['game_id' => $damaged->id, 'title' => 'C Damaged', 'slug' => $damaged->slug, 'reason' => 'DAMAGED'],
+                ['game_id' => $locked->id, 'title' => 'D Locked', 'slug' => $locked->slug, 'reason' => 'LOCKED'],
+            ]);
+    }
+
+    public function test_damage_reports_per_period_and_most_damaged_games(): void
+    {
+        $fragile = Game::factory()->create(['title' => 'Fragile']);
+        $sturdy = Game::factory()->create(['title' => 'Sturdy']);
+        $fragileLoan = $this->loan([], $fragile);
+        $sturdyLoan = $this->loan([], $sturdy);
+
+        $report = fn (Loan $loan, string $at) => DamageReport::factory()->create([
+            'loan_id' => $loan->id,
+            'user_id' => $this->borrower->id,
+            'description' => 'Karten fehlen, Erika hat es bemerkt',
+            'created_at' => $at,
+        ]);
+        $report($fragileLoan, '2026-06-01 10:00:00');
+        $report($fragileLoan, '2026-06-05 10:00:00');
+        $report($sturdyLoan, '2026-06-06 10:00:00');
+        $report($sturdyLoan, '2026-05-10 10:00:00'); // previous period
+
+        $response = $this->fetch('30d')
+            ->assertJsonPath('inventory.damage_reports', ['value' => 3, 'previous' => 1])
+            ->assertJsonPath('inventory.most_damaged', [
+                ['game_id' => $fragile->id, 'title' => 'Fragile', 'slug' => $fragile->slug, 'count' => 2],
+                ['game_id' => $sturdy->id, 'title' => 'Sturdy', 'slug' => $sturdy->slug, 'count' => 1],
+            ]);
+
+        // Report texts can name people; they never leave the service.
+        $this->assertStringNotContainsString('Erika', (string) $response->getContent());
+    }
+
+    public function test_return_conditions_of_loans_returned_in_the_period(): void
+    {
+        $returned = fn (?string $condition, string $at) => $this->loan([
+            'status' => 'RETURNED',
+            'returned_at' => $at,
+            'return_condition' => $condition,
+        ]);
+        $returned('GOOD', '2026-06-01 10:00:00');
+        $returned('GOOD', '2026-06-02 10:00:00');
+        $returned('WORN', '2026-06-03 10:00:00');
+        $returned('DAMAGED', '2026-06-04 10:00:00');
+        $returned(null, '2026-06-05 10:00:00');
+        $returned('DAMAGED', '2026-04-01 10:00:00'); // outside the period
+
+        $this->fetch('30d')->assertJsonPath('inventory.return_conditions', [
+            'GOOD' => 2, 'WORN' => 1, 'DAMAGED' => 1, 'UNKNOWN' => 1,
         ]);
     }
 

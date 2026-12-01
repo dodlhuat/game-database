@@ -375,6 +375,132 @@
               </div>
             </section>
 
+            <!-- ── Bestand ────────────────────────────────────────── -->
+            <section class="block reveal" style="--i: 4" aria-labelledby="stats-inventory">
+              <header class="block__head">
+                <span class="block__index" aria-hidden="true">03</span>
+                <h2 id="stats-inventory" class="block__title">
+                  {{ $t('admin.statistics.inventory.title') }}
+                </h2>
+              </header>
+
+              <dl class="figures figures--ledger">
+                <div class="figures__item">
+                  <dt>{{ $t('admin.statistics.inventory.games') }}</dt>
+                  <dd>{{ formatCount(stats.inventory.games.value) }}</dd>
+                  <span class="figures__sub">{{ addedText(stats.inventory.games) }}</span>
+                </div>
+                <div class="figures__item">
+                  <dt>{{ $t('admin.statistics.inventory.copies') }}</dt>
+                  <dd>{{ formatCount(stats.inventory.copies.value) }}</dd>
+                  <span class="figures__sub">{{ addedText(stats.inventory.copies) }}</span>
+                </div>
+                <div class="figures__item">
+                  <dt>{{ $t('admin.statistics.inventory.damage_reports') }}</dt>
+                  <dd>{{ formatCount(stats.inventory.damage_reports.value ?? 0) }}</dd>
+                  <DeltaChip :kpi="stats.inventory.damage_reports" class="figures__delta" />
+                </div>
+              </dl>
+
+              <div class="pair">
+                <div class="panel">
+                  <h3 class="panel__title">{{ $t('admin.statistics.inventory.conditions') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.inventory.conditions_hint') }}</p>
+                  <StackBar :segments="conditionSegments" />
+                  <div v-if="toReviewCount" class="status-links">
+                    <NuxtLink to="/admin/copy-review" class="status-link status-link--amber">
+                      <span class="status-link__text">{{
+                        $t('admin.statistics.inventory.to_review', toReviewCount)
+                      }}</span>
+                    </NuxtLink>
+                  </div>
+                </div>
+
+                <div class="panel">
+                  <h3 class="panel__title">{{ $t('admin.statistics.inventory.returns') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.inventory.returns_hint') }}</p>
+                  <StackBar v-if="returnSegments.length" :segments="returnSegments" />
+                  <p v-else class="panel__empty">
+                    {{ $t('admin.statistics.inventory.returns_empty') }}
+                  </p>
+                  <div class="status-links">
+                    <NuxtLink to="/admin/damage-reports" class="status-link">
+                      <span class="status-link__text">{{
+                        $t('admin.statistics.inventory.reports_link')
+                      }}</span>
+                    </NuxtLink>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pair">
+                <div class="panel">
+                  <h3 class="panel__title">
+                    {{ $t('admin.statistics.inventory.unavailable') }}
+                    <span v-if="stats.inventory.unavailable_games.total" class="panel__count">{{
+                      stats.inventory.unavailable_games.total
+                    }}</span>
+                  </h3>
+                  <p class="panel__hint">
+                    {{ $t('admin.statistics.inventory.unavailable_hint') }}
+                  </p>
+                  <ul v-if="stats.inventory.unavailable_games.games.length" class="blocked">
+                    <li
+                      v-for="game in stats.inventory.unavailable_games.games"
+                      :key="game.game_id"
+                      class="blocked__item"
+                    >
+                      <NuxtLink :to="`/games/${game.slug}`" class="blocked__link"
+                        ><span class="blocked__title">{{ game.title }}</span></NuxtLink
+                      >
+                      <span class="reason" :class="`reason--${game.reason.toLowerCase()}`">{{
+                        $t(`admin.statistics.inventory.reasons.${game.reason}`)
+                      }}</span>
+                    </li>
+                  </ul>
+                  <p v-else class="panel__empty">
+                    {{ $t('admin.statistics.inventory.unavailable_empty') }}
+                  </p>
+                  <p v-if="unavailableMore" class="panel__more">
+                    {{ $t('admin.statistics.inventory.unavailable_more', unavailableMore) }}
+                  </p>
+                </div>
+
+                <div class="panel">
+                  <h3 class="panel__title">{{ $t('admin.statistics.inventory.most_damaged') }}</h3>
+                  <p class="panel__hint">
+                    {{ $t('admin.statistics.inventory.most_damaged_hint') }}
+                  </p>
+                  <ol v-if="stats.inventory.most_damaged.length" class="rank rank--damage">
+                    <li
+                      v-for="(game, i) in stats.inventory.most_damaged"
+                      :key="game.game_id"
+                      class="rank__item"
+                    >
+                      <span class="rank__pos">{{ i + 1 }}</span>
+                      <div class="rank__main">
+                        <NuxtLink :to="`/games/${game.slug}`" class="rank__link"
+                          ><span class="rank__title">{{ game.title }}</span></NuxtLink
+                        >
+                        <span class="rank__bar" aria-hidden="true">
+                          <span
+                            class="rank__bar-fill"
+                            :style="{ transform: `scaleX(${game.count / damageMax})` }"
+                          />
+                        </span>
+                      </div>
+                      <span class="rank__value">{{
+                        $t('admin.statistics.inventory.reports_count', game.count)
+                      }}</span>
+                    </li>
+                  </ol>
+                  <p v-else class="panel__empty">
+                    {{ $t('admin.statistics.inventory.most_damaged_empty') }}
+                  </p>
+                </div>
+              </div>
+            </section>
+
             <p class="stats-footnote">
               {{ $t('admin.statistics.generated', { time: generatedTime }) }}
             </p>
@@ -552,6 +678,57 @@ const activitySegments = computed(() => {
   ]
 })
 
+// ── Bestand ──
+
+const CONDITIONS = [
+  ['NEW', 'cond-new', 'common.badge.condition_new'],
+  ['VERY_GOOD', 'cond-very-good', 'common.badge.condition_very_good'],
+  ['GOOD', 'cond-good', 'common.badge.condition_good'],
+  ['REVIEW', 'cond-review', 'common.badge.condition_review'],
+  ['DAMAGED', 'cond-damaged', 'common.badge.condition_damaged'],
+  ['LOCKED', 'cond-locked', 'common.badge.condition_locked'],
+] as const
+
+// Empty conditions stay out of the legend; six rows of mostly zeros say little.
+const conditionSegments = computed(() => {
+  const counts = stats.value?.inventory.by_condition
+  if (!counts) return []
+  return CONDITIONS.map(([key, cls, label]) => ({
+    key: cls,
+    label: t(label),
+    value: counts[key],
+  })).filter((s) => s.value > 0)
+})
+
+const returnSegments = computed(() => {
+  const r = stats.value?.inventory.return_conditions
+  if (!r) return []
+  return [
+    { key: 'ret-good', label: t('common.badge.good'), value: r.GOOD },
+    { key: 'ret-worn', label: t('common.badge.worn'), value: r.WORN },
+    { key: 'ret-damaged', label: t('common.badge.damaged'), value: r.DAMAGED },
+    { key: 'ret-unknown', label: t('admin.statistics.inventory.return_unknown'), value: r.UNKNOWN },
+  ].filter((s) => s.value > 0)
+})
+
+const toReviewCount = computed(() => stats.value?.inventory.by_condition.REVIEW ?? 0)
+const unavailableMore = computed(() => {
+  const u = stats.value?.inventory.unavailable_games
+  return u ? u.total - u.games.length : 0
+})
+const damageMax = computed(() =>
+  Math.max(1, ...(stats.value?.inventory.most_damaged.map((g) => g.count) ?? []))
+)
+
+/** "+3 neu · vorher 1"; just "+3 neu" for the whole time. */
+function addedText(figure: { added: number; added_previous: number | null }): string {
+  const added = t('admin.statistics.inventory.added', { n: formatCount(figure.added) })
+  if (figure.added_previous === null) return added
+  return `${added} · ${t('admin.statistics.inventory.added_previous', {
+    n: formatCount(figure.added_previous),
+  })}`
+}
+
 const pendingCount = computed(() => stats.value?.members.status.PENDING ?? 0)
 const suspendedCount = computed(() => stats.value?.members.status.SUSPENDED ?? 0)
 const topMax = computed(() =>
@@ -585,10 +762,13 @@ function shelfMeta(game: AdminStatistics['loans']['shelf_warmers'][number]): str
 
 // ── Small presentational pieces ───────────────────────────────────
 
-/** "+7 · vorher 35", tinted by direction; nothing without a comparison. */
+/**
+ * "+7 · vorher 35", tinted by direction. Without a previous period (range
+ * "all") there is nothing to compare, so nothing is shown.
+ */
 const DeltaChip: FunctionalComponent<{ kpi: StatisticsKpi }> = ({ kpi }) => {
   const delta = kpiDelta(kpi)
-  if (!delta) return h('p', { class: 'delta delta--none' }, t('admin.statistics.kpi.today'))
+  if (!delta) return null
   return h('p', { class: ['delta', `delta--${delta.direction}`] }, [
     h('span', { class: 'delta__diff' }, formatDiff(delta.diff)),
     h(
@@ -983,10 +1163,6 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--error-text);
 }
 
-:deep(.delta--none) {
-  font-style: italic;
-}
-
 // ─── Secondary KPIs ────────────────────────────────────────────────
 .kpis {
   display: grid;
@@ -1347,6 +1523,8 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
     display: flex;
     flex-direction: column-reverse;
+    // Numbers line up at the top, however tall the line under them is.
+    justify-content: flex-end;
 
     &--warn dd {
       color: var(--error-text);
@@ -1583,6 +1761,148 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   &:nth-child(n + 4) {
     opacity: 0.55;
+  }
+}
+
+// ─── Bestand ───────────────────────────────────────────────────────
+.figures--ledger .figures__item {
+  gap: 0.15rem;
+}
+
+.figures__sub {
+  order: -1;
+  font-size: 0.66rem;
+  color: var(--secondary-text);
+  font-variant-numeric: tabular-nums;
+}
+
+// The chip sits under the number like the "neu" lines beside it.
+.figures__item :deep(.figures__delta) {
+  order: -1;
+  justify-content: center;
+  font-size: 0.66rem;
+}
+
+:deep(.stack__seg--cond-new),
+:deep(.stack__seg--ret-good) {
+  background: var(--accent-color);
+}
+
+:deep(.stack__seg--cond-very-good) {
+  background: color-mix(in srgb, var(--accent-color) 75%, var(--secondary-background));
+}
+
+:deep(.stack__seg--cond-good),
+:deep(.stack__seg--ret-worn) {
+  background: color-mix(in srgb, var(--accent-color) 50%, var(--secondary-background));
+}
+
+:deep(.stack__seg--cond-review),
+:deep(.stack__seg--ret-unknown) {
+  background: color-mix(in srgb, var(--secondary-text) 45%, transparent);
+}
+
+:deep(.stack__seg--cond-damaged),
+:deep(.stack__seg--ret-damaged) {
+  background: var(--error-text);
+}
+
+:deep(.stack__seg--cond-locked) {
+  background: color-mix(in srgb, var(--secondary-text) 22%, transparent);
+}
+
+.panel__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  margin-left: 0.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  vertical-align: 0.08em;
+  color: var(--error-text);
+  background: var(--error-muted);
+}
+
+.panel__more {
+  margin: 0.6rem 0 0;
+  font-size: 0.72rem;
+  color: var(--secondary-text);
+}
+
+.blocked {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blocked__item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+
+  & + & {
+    border-top: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
+  }
+}
+
+.blocked__link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.blocked__title {
+  color: var(--primary-text);
+  transition: color 0.15s;
+
+  .blocked__link:hover & {
+    color: $accent;
+  }
+}
+
+// Why a game can't be borrowed — from "back soon" to "needs a copy".
+.reason {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--secondary-text);
+  background: color-mix(in srgb, var(--secondary-text) 12%, transparent);
+
+  &--review {
+    color: $accent;
+    background: $accent-soft;
+  }
+
+  &--damaged {
+    color: var(--error-text);
+    background: var(--error-muted);
+  }
+
+  &--no_copy {
+    color: var(--primary-text);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--divider);
+  }
+}
+
+.rank--damage {
+  .rank__bar-fill {
+    background: var(--error-text);
+  }
+
+  .rank__item:first-child .rank__pos {
+    color: var(--error-text);
   }
 }
 

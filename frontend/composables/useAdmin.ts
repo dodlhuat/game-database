@@ -9,6 +9,7 @@ export interface AdminStats {
 
 export type StatisticsRange = '30d' | '90d' | '365d' | 'all'
 export type StatisticsBucket = 'day' | 'week' | 'month'
+export type CopyCondition = 'NEW' | 'VERY_GOOD' | 'GOOD' | 'REVIEW' | 'DAMAGED' | 'LOCKED'
 
 /** One bucket of a time series; `start` is the bucket's first day (YYYY-MM-DD). */
 export interface StatisticsPoint {
@@ -58,6 +59,18 @@ export interface AdminStatistics {
     shelf_warmers: (StatisticsGame & { last_loan_at: string | null; added_at: string | null })[]
     most_reserved: (StatisticsGame & { waiting: number })[]
     by_location: { location_id: number | null; location: string | null; count: number }[]
+  }
+  inventory: {
+    games: { value: number; added: number; added_previous: number | null }
+    copies: { value: number; added: number; added_previous: number | null }
+    by_condition: Record<CopyCondition, number>
+    unavailable_games: {
+      total: number
+      games: (StatisticsGame & { reason: 'REVIEW' | 'DAMAGED' | 'LOCKED' | 'NO_COPY' })[]
+    }
+    damage_reports: StatisticsKpi
+    return_conditions: Record<'GOOD' | 'WORN' | 'DAMAGED' | 'UNKNOWN', number>
+    most_damaged: (StatisticsGame & { count: number })[]
   }
 }
 

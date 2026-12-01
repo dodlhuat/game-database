@@ -111,6 +111,26 @@ final class StatisticsService
                 'most_reserved' => $this->mostReserved(),
                 'by_location' => $this->byLocation($start, $end),
             ],
+            'inventory' => [
+                'games' => [
+                    'value' => $this->activeGames()->count(),
+                    'added' => $this->createdIn('games', $start, $end)->where('is_active', true)->count(),
+                    'added_previous' => $previous ? $this->createdIn('games', ...$previous)->where('is_active', true)->count() : null,
+                ],
+                'copies' => [
+                    'value' => DB::table('copies')->count(),
+                    'added' => $this->createdIn('copies', $start, $end)->count(),
+                    'added_previous' => $previous ? $this->createdIn('copies', ...$previous)->count() : null,
+                ],
+                'by_condition' => $this->countBy(DB::table('copies'), 'condition', Copy::CONDITIONS),
+                'unavailable_games' => $this->unavailableGames(),
+                'damage_reports' => [
+                    'value' => $this->createdIn('damage_reports', $start, $end)->count(),
+                    'previous' => $previous ? $this->createdIn('damage_reports', ...$previous)->count() : null,
+                ],
+                'return_conditions' => $this->returnConditions($start, $end),
+                'most_damaged' => $this->mostDamaged($start, $end),
+            ],
         ];
     }
 
@@ -371,6 +391,110 @@ final class StatisticsService
         return $result;
     }
 
+    // ── Inventory ──────────────────────────────────────────────────────
+
+    private function activeGames(): Builder
+    {
+        return DB::table('games')->where('is_active', true);
+    }
+
+    /** Rows of a table created in the period. */
+    private function createdIn(string $table, CarbonImmutable $start, CarbonImmutable $end): Builder
+    {
+        return DB::table($table)
+            ->where("{$table}.created_at", '>=', $start->toDateTimeString())
+            ->where("{$table}.created_at", '<', $end->toDateTimeString());
+    }
+
+    /**
+     * Active games no member can borrow: without any copy in an approved
+     * condition. The reason is the most hopeful state among its copies:
+     * in review (back soon), damaged, locked, or no copy at all.
+     *
+     * @return array{total: int, games: list<array{game_id: int, title: string, slug: string, reason: string}>}
+     */
+    private function unavailableGames(): array
+    {
+        $query = $this->activeGames()->whereNotExists(fn (Builder $q) => $q->from('copies')
+            ->whereColumn('copies.game_id', 'games.id')
+            ->whereIn('copies.condition', Copy::APPROVED_CONDITIONS));
+
+        $total = (clone $query)->count();
+        $games = $query
+            ->orderBy('games.title')
+            ->limit(self::LIST_LIMIT)
+            ->get(['games.id', 'games.title', 'games.slug']);
+
+        /** @var array<int, list<string>> $conditions */
+        $conditions = [];
+        foreach (DB::table('copies')->whereIn('game_id', $games->pluck('id'))->get(['game_id', 'condition']) as $copy) {
+            $conditions[$this->int($copy, 'game_id')][] = $this->string($copy, 'condition');
+        }
+
+        return [
+            'total' => $total,
+            'games' => array_values($games->map(function (object $row) use ($conditions): array {
+                $own = $conditions[$this->int($row, 'id')] ?? [];
+
+                return [
+                    'game_id' => $this->int($row, 'id'),
+                    'title' => $this->string($row, 'title'),
+                    'slug' => $this->string($row, 'slug'),
+                    'reason' => match (true) {
+                        in_array('REVIEW', $own, true) => 'REVIEW',
+                        in_array('DAMAGED', $own, true) => 'DAMAGED',
+                        $own !== [] => 'LOCKED',
+                        default => 'NO_COPY',
+                    },
+                ];
+            })->all()),
+        ];
+    }
+
+    /**
+     * Condition stated when loans came back in the period (by the member
+     * or an admin; required on every return). Only older loans have none:
+     * UNKNOWN.
+     *
+     * @return array<string, int>
+     */
+    private function returnConditions(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $counts = $this->countBy(
+            $this->returnedLoans($start, $end)->whereNotNull('loans.return_condition'),
+            'loans.return_condition',
+            ['GOOD', 'WORN', 'DAMAGED'],
+        );
+        $counts['UNKNOWN'] = $this->returnedLoans($start, $end)->whereNull('loans.return_condition')->count();
+
+        return $counts;
+    }
+
+    /**
+     * Games with the most damage reports in the period.
+     *
+     * @return list<array{game_id: int, title: string, slug: string, count: int}>
+     */
+    private function mostDamaged(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        return array_values($this->createdIn('damage_reports', $start, $end)
+            ->join('loans', 'loans.id', '=', 'damage_reports.loan_id')
+            ->join('copies', 'copies.id', '=', 'loans.copy_id')
+            ->join('games', 'games.id', '=', 'copies.game_id')
+            ->groupBy('games.id', 'games.title', 'games.slug')
+            ->orderByDesc('total')
+            ->orderBy('games.title')
+            ->limit(5)
+            ->get(['games.id', 'games.title', 'games.slug', DB::raw('COUNT(*) as total')])
+            ->map(fn (object $row): array => [
+                'game_id' => $this->int($row, 'id'),
+                'title' => $this->string($row, 'title'),
+                'slug' => $this->string($row, 'slug'),
+                'count' => $this->int($row, 'total'),
+            ])
+            ->all());
+    }
+
     // ── Helpers ────────────────────────────────────────────────────────
 
     /**
@@ -431,10 +555,10 @@ final class StatisticsService
     private function countBy(Builder $query, string $column, array $keys): array
     {
         $counts = array_fill_keys($keys, 0);
-        $rows = $query->groupBy($column)->get([$column, DB::raw('COUNT(*) as total')]);
+        $rows = $query->groupBy($column)->get(["{$column} as bucket_key", DB::raw('COUNT(*) as total')]);
 
         foreach ($rows as $row) {
-            $counts[$this->string($row, $column)] = $this->int($row, 'total');
+            $counts[$this->string($row, 'bucket_key')] = $this->int($row, 'total');
         }
 
         return $counts;

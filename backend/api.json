@@ -8839,6 +8839,131 @@
                                                 "most_reserved",
                                                 "by_location"
                                             ]
+                                        },
+                                        "inventory": {
+                                            "type": "object",
+                                            "properties": {
+                                                "games": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "value": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "added": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "added_previous": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "value",
+                                                        "added",
+                                                        "added_previous"
+                                                    ]
+                                                },
+                                                "copies": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "value": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "added": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "added_previous": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "value",
+                                                        "added",
+                                                        "added_previous"
+                                                    ]
+                                                },
+                                                "by_condition": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "unavailable_games": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "total": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "games": {
+                                                            "type": "array",
+                                                            "items": {}
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "total",
+                                                        "games"
+                                                    ]
+                                                },
+                                                "damage_reports": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "value": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "previous": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "value",
+                                                        "previous"
+                                                    ]
+                                                },
+                                                "return_conditions": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "anyOf": [
+                                                            {
+                                                                "type": "integer"
+                                                            },
+                                                            {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "most_damaged": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "games",
+                                                "copies",
+                                                "by_condition",
+                                                "unavailable_games",
+                                                "damage_reports",
+                                                "return_conditions",
+                                                "most_damaged"
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -8851,7 +8976,8 @@
                                         "generated_at",
                                         "kpis",
                                         "members",
-                                        "loans"
+                                        "loans",
+                                        "inventory"
                                     ]
                                 }
                             }

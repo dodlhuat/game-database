@@ -109,6 +109,24 @@ function statistics(range: StatisticsRange = '90d', overrides: Partial<AdminStat
         { location_id: null, location: null, count: 5 },
       ],
     },
+    inventory: {
+      games: { value: 48, added: 3, added_previous: range === 'all' ? null : 1 },
+      copies: { value: 61, added: 4, added_previous: range === 'all' ? null : 0 },
+      by_condition: { NEW: 10, VERY_GOOD: 20, GOOD: 25, REVIEW: 2, DAMAGED: 0, LOCKED: 4 },
+      unavailable_games: {
+        total: 4,
+        games: [
+          { game_id: 7, title: 'Ohne Exemplar', slug: 'ohne-exemplar', reason: 'NO_COPY' },
+          { game_id: 8, title: 'In Prüfung', slug: 'in-pruefung', reason: 'REVIEW' },
+        ],
+      },
+      damage_reports: { value: 3, previous: range === 'all' ? null : 5 },
+      return_conditions: { GOOD: 30, WORN: 4, DAMAGED: 1, UNKNOWN: 0 },
+      most_damaged: [
+        { game_id: 9, title: 'Zerbrechlich', slug: 'zerbrechlich', count: 2 },
+        { game_id: 1, title: 'Azul', slug: 'azul', count: 1 },
+      ],
+    },
   }
   return { ...base, ...overrides }
 }
@@ -237,10 +255,12 @@ describe('admin/statistics.vue', () => {
     expect(w.find('.stats-body').classes()).not.toContain('is-refreshing')
   })
 
-  it('says "Stand heute" where there is no previous period', async () => {
+  it('shows no comparison where there is no previous period', async () => {
     const w = await mountPage('/admin/statistics?range=all')
 
-    expect(w.find('.lead .delta--none').text()).toBe('Stand heute')
+    expect(w.find('.lead__value').text()).toBe('180')
+    expect(w.find('.lead .delta').exists()).toBe(false)
+    expect(w.find('.figures--ledger .delta').exists()).toBe(false)
   })
 
   it('offers a retry when the first load fails', async () => {
@@ -331,7 +351,7 @@ describe('admin/statistics.vue', () => {
   it('links waiting members, and only when there are any', async () => {
     const w = await mountPage()
 
-    const links = w.findAll('.status-link')
+    const links = w.findAll('.status-link[href^="/admin/users"]')
     expect(links).toHaveLength(1)
     expect(links[0]!.text()).toBe('4 warten auf Freischaltung')
     expect(links[0]!.attributes('href')).toBe('/admin/users?status=PENDING')
@@ -340,7 +360,7 @@ describe('admin/statistics.vue', () => {
   it('ranks the top games and links them', async () => {
     const w = await mountPage()
 
-    const items = w.findAll('.rank__item')
+    const items = w.findAll('.duel .rank__item')
     expect(items).toHaveLength(2)
     expect(items[0]!.find('a').attributes('href')).toBe('/games/azul')
     expect(items[0]!.find('.rank__value').text()).toBe('14 Ausleihen')
@@ -375,6 +395,95 @@ describe('admin/statistics.vue', () => {
     expect(w.findAll('.queue__dot')).toHaveLength(2)
   })
 
+  describe('Bestand', () => {
+    it('counts games, copies and damage reports with what is new', async () => {
+      const w = await mountPage()
+
+      const items = w.findAll('.figures--ledger .figures__item')
+      expect(items.map((i) => i.find('dd').text())).toEqual(['48', '61', '3'])
+      expect(items[0]!.find('.figures__sub').text()).toBe('+3 neu · vorher 1')
+      expect(items[2]!.find('.delta--down .delta__diff').text()).toBe('−2')
+    })
+
+    it('leaves out the previous period for the whole time', async () => {
+      const w = await mountPage('/admin/statistics?range=all')
+
+      expect(w.find('.figures--ledger .figures__sub').text()).toBe('+3 neu')
+    })
+
+    it('splits copies by condition, without empty conditions, and links the review', async () => {
+      const w = await mountPage()
+
+      const panel = w.findAll('.panel').find((p) => p.text().startsWith('Zustand der Exemplare'))!
+      const labels = panel.findAll('.stack__label').map((l) => l.text())
+      expect(labels).toEqual(['Neuwertig', 'Sehr gut', 'Gut', 'Wird geprüft', 'Gesperrt'])
+      const link = panel.find('.status-link')
+      expect(link.text()).toBe('2 Exemplare warten auf Prüfung')
+      expect(link.attributes('href')).toBe('/admin/copy-review')
+    })
+
+    it('shows how loans came back, or says there were no returns', async () => {
+      let w = await mountPage()
+      let panel = w.findAll('.panel').find((p) => p.text().startsWith('Zustand bei Rückgabe'))!
+      expect(panel.findAll('.stack__label').map((l) => l.text())).toEqual([
+        'Gut',
+        'Abgenutzt',
+        'Beschädigt',
+      ])
+      wrapper!.unmount()
+
+      getMock.mockResolvedValueOnce(
+        statistics('90d', {
+          inventory: {
+            ...statistics().inventory,
+            return_conditions: { GOOD: 0, WORN: 0, DAMAGED: 0, UNKNOWN: 0 },
+          },
+        })
+      )
+      w = await mountPage()
+      panel = w.findAll('.panel').find((p) => p.text().startsWith('Zustand bei Rückgabe'))!
+      expect(panel.find('.panel__empty').text()).toBe('Keine Rückgaben in diesem Zeitraum.')
+      expect(panel.find('.status-link').attributes('href')).toBe('/admin/damage-reports')
+    })
+
+    it('lists games nobody can borrow with the reason and how many more there are', async () => {
+      const w = await mountPage()
+
+      const panel = w.findAll('.panel').find((p) => p.text().startsWith('Nicht ausleihbar'))!
+      expect(panel.find('.panel__count').text()).toBe('4')
+      const items = panel.findAll('.blocked__item')
+      expect(items.map((i) => i.find('.reason').text())).toEqual(['kein Exemplar', 'wird geprüft'])
+      expect(items[1]!.find('.reason').classes()).toContain('reason--review')
+      expect(items[0]!.find('a').attributes('href')).toBe('/games/ohne-exemplar')
+      expect(panel.find('.panel__more').text()).toBe('und 2 weitere')
+    })
+
+    it('ranks the games with the most damage reports', async () => {
+      const w = await mountPage()
+
+      const items = w.findAll('.rank--damage .rank__item')
+      expect(items.map((i) => i.find('.rank__value').text())).toEqual(['2 Meldungen', '1 Meldung'])
+      expect(items[1]!.find('.rank__bar-fill').attributes('style')).toContain('scaleX(0.5)')
+    })
+
+    it('has friendly words when nothing is blocked or damaged', async () => {
+      getMock.mockResolvedValueOnce(
+        statistics('90d', {
+          inventory: {
+            ...statistics().inventory,
+            unavailable_games: { total: 0, games: [] },
+            most_damaged: [],
+          },
+        })
+      )
+      const w = await mountPage()
+
+      expect(w.text()).toContain('Jedes aktive Spiel hat ein ausleihbares Exemplar.')
+      expect(w.text()).toContain('Keine Schadensmeldungen in diesem Zeitraum.')
+      expect(w.find('.panel__count').exists()).toBe(false)
+    })
+  })
+
   it('falls back to friendly texts when lists are empty', async () => {
     getMock.mockResolvedValueOnce(
       statistics('90d', {
@@ -394,6 +503,10 @@ describe('admin/statistics.vue', () => {
 
     expect(w.text()).toContain('Gerade wartet niemand auf ein Spiel.')
     expect(w.findAll('.panel__empty').length).toBe(4)
-    expect(w.findAll('.figures dd').map((d) => d.text())).toEqual(['–', '–', '–'])
+    expect(w.findAll('.figures:not(.figures--ledger) dd').map((d) => d.text())).toEqual([
+      '–',
+      '–',
+      '–',
+    ])
   })
 })

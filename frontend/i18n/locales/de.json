@@ -1227,8 +1227,7 @@
         "active_members": "Aktive Mitglieder",
         "active_members_hint": "in den letzten 90 Tagen da",
         "utilization": "Auslastung",
-        "utilization_hint": "der ausleihbaren Exemplare sind unterwegs",
-        "today": "Stand heute"
+        "utilization_hint": "der ausleihbaren Exemplare sind unterwegs"
       },
       "members": {
         "title": "Mitglieder",
@@ -1269,6 +1268,36 @@
         "by_location_hint": "Ausleihen im Zeitraum",
         "no_location": "Ohne Abholort",
         "empty": "Keine Ausleihen in diesem Zeitraum."
+      },
+      "inventory": {
+        "title": "Bestand",
+        "games": "Spiele",
+        "copies": "Exemplare",
+        "damage_reports": "Schadensmeldungen",
+        "added": "+{n} neu",
+        "added_previous": "vorher {n}",
+        "conditions": "Zustand der Exemplare",
+        "conditions_hint": "alle Exemplare, Stand heute",
+        "to_review": "{n} Exemplar wartet auf Prüfung | {n} Exemplare warten auf Prüfung",
+        "returns": "Zustand bei Rückgabe",
+        "returns_hint": "Angaben bei Rückgaben im Zeitraum",
+        "returns_empty": "Keine Rückgaben in diesem Zeitraum.",
+        "return_unknown": "ohne Angabe",
+        "reports_link": "Schadensmeldungen ansehen",
+        "unavailable": "Nicht ausleihbar",
+        "unavailable_hint": "aktive Spiele ohne freigegebenes Exemplar",
+        "unavailable_empty": "Jedes aktive Spiel hat ein ausleihbares Exemplar.",
+        "unavailable_more": "und {n} weiteres | und {n} weitere",
+        "reasons": {
+          "REVIEW": "wird geprüft",
+          "DAMAGED": "beschädigt",
+          "LOCKED": "gesperrt",
+          "NO_COPY": "kein Exemplar"
+        },
+        "most_damaged": "Meiste Schäden",
+        "most_damaged_hint": "Schadensmeldungen im Zeitraum",
+        "most_damaged_empty": "Keine Schadensmeldungen in diesem Zeitraum.",
+        "reports_count": "{n} Meldung | {n} Meldungen"
       }
     }
   },

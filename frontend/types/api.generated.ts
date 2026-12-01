@@ -6832,6 +6832,33 @@ export interface operations {
               most_reserved: unknown[]
               by_location: unknown[]
             }
+            inventory: {
+              games: {
+                value: number
+                added: number
+                added_previous: number | null
+              }
+              copies: {
+                value: number
+                added: number
+                added_previous: number | null
+              }
+              by_condition: {
+                [key: string]: number
+              }
+              unavailable_games: {
+                total: number
+                games: unknown[]
+              }
+              damage_reports: {
+                value: number
+                previous: number | null
+              }
+              return_conditions: {
+                [key: string]: number
+              }
+              most_damaged: unknown[]
+            }
           }
         }
       }
