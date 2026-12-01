@@ -1,0 +1,347 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Models\Copy;
+use App\Models\Extension;
+use App\Models\Game;
+use App\Models\Loan;
+use App\Models\Package;
+use App\Models\PackageLoan;
+use App\Models\PickupLocation;
+use App\Models\Reservation;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+class StatisticsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** Signed up long before any tested period, so it never counts as new. */
+    private User $borrower;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Wednesday; the 30-day range is 2026-05-19 … 2026-06-17,
+        // its previous period 2026-04-19 … 2026-05-18.
+        $this->travelTo('2026-06-17 12:00:00');
+
+        $this->borrower = User::factory()->member()->create(['created_at' => '2024-01-01 10:00:00']);
+    }
+
+    /** @return TestResponse<JsonResponse> */
+    private function fetch(string $range = '30d'): TestResponse
+    {
+        $admin = User::factory()->admin()->create(['created_at' => '2024-01-01 10:00:00']);
+
+        return $this->actingAs($admin)->getJson("/api/admin/statistics?range={$range}")->assertOk();
+    }
+
+    /** @param  array<string, mixed>  $attributes */
+    private function loan(array $attributes = [], ?Game $game = null): Loan
+    {
+        $game ??= Game::factory()->create();
+
+        return Loan::factory()->create(array_merge([
+            'user_id' => $this->borrower->id,
+            'copy_id' => Copy::factory()->create(['game_id' => $game->id])->id,
+        ], $attributes));
+    }
+
+    // ── Access ─────────────────────────────────────────────────────────
+
+    public function test_guests_are_rejected(): void
+    {
+        $this->getJson('/api/admin/statistics')->assertUnauthorized();
+    }
+
+    public function test_non_admins_are_forbidden(): void
+    {
+        foreach (['USER', 'SUPPORTER', 'MEMBER'] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))
+                ->getJson('/api/admin/statistics')
+                ->assertForbidden();
+        }
+    }
+
+    public function test_admin_gets_the_full_structure_with_default_range(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())
+            ->getJson('/api/admin/statistics')
+            ->assertOk()
+            ->assertJsonPath('range', '90d')
+            ->assertJsonPath('bucket', 'week')
+            ->assertJsonStructure([
+                'range', 'from', 'to', 'previous_from', 'previous_to', 'bucket', 'generated_at',
+                'kpis' => ['registrations', 'loans', 'active_members', 'utilization'],
+                'members' => ['registrations_series', 'by_role', 'status', 'activity'],
+                'loans' => [
+                    'series' => ['single', 'package'],
+                    'avg_duration_days', 'extension_rate', 'overdue_rate',
+                    'top_games', 'shelf_warmers', 'most_reserved', 'by_location',
+                ],
+            ]);
+    }
+
+    public function test_unknown_range_is_rejected(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())
+            ->getJson('/api/admin/statistics?range=7y')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('range');
+    }
+
+    // ── Periods & members ──────────────────────────────────────────────
+
+    public function test_periods_cover_whole_days_up_to_today(): void
+    {
+        $this->fetch('30d')
+            ->assertJsonPath('from', '2026-05-19')
+            ->assertJsonPath('to', '2026-06-17')
+            ->assertJsonPath('previous_from', '2026-04-19')
+            ->assertJsonPath('previous_to', '2026-05-18');
+    }
+
+    public function test_registrations_are_counted_per_period(): void
+    {
+        User::factory()->create(['created_at' => '2026-06-10 09:00:00']);
+        User::factory()->create(['created_at' => '2026-05-19 00:00:00']); // first second of the period
+        User::factory()->create(['created_at' => '2026-06-01 09:00:00'])->delete(); // deleted later, still signed up
+        User::factory()->admin()->create(['created_at' => '2026-06-10 09:00:00']); // admins never count
+        User::factory()->create(['created_at' => '2026-05-18 23:59:59']); // previous period
+        User::factory()->create(['created_at' => '2026-04-19 08:00:00']); // previous period
+        User::factory()->create(['created_at' => '2026-04-18 08:00:00']); // before both
+
+        $response = $this->fetch('30d')
+            ->assertJsonPath('kpis.registrations.value', 3)
+            ->assertJsonPath('kpis.registrations.previous', 2)
+            ->assertJsonPath('bucket', 'day');
+
+        /** @var list<array{start: string, value: int}> $series */
+        $series = $response->json('members.registrations_series');
+        $this->assertCount(30, $series);
+        $this->assertSame('2026-05-19', $series[0]['start']);
+        $this->assertSame('2026-06-17', $series[29]['start']);
+        $this->assertSame(3, array_sum(array_column($series, 'value')));
+        $this->assertSame(1, $series[0]['value']);
+    }
+
+    public function test_weekly_buckets_start_on_monday_and_are_filled(): void
+    {
+        User::factory()->create(['created_at' => '2026-06-15 09:00:00']); // Monday
+        User::factory()->create(['created_at' => '2026-06-17 09:00:00']); // Wednesday, same week
+
+        /** @var list<array{start: string, value: int}> $series */
+        $series = $this->fetch('90d')->json('members.registrations_series');
+
+        $last = end($series);
+        $this->assertSame(['start' => '2026-06-15', 'value' => 2], $last);
+        foreach ($series as $point) {
+            $this->assertSame('Monday', date('l', (int) strtotime($point['start'])));
+        }
+    }
+
+    public function test_member_snapshot_ignores_admins_anonymized_and_deleted_accounts(): void
+    {
+        // The borrower from setUp is an ACTIVE MEMBER never seen.
+        User::factory()->member()->create(['last_seen_at' => now()->subDays(10)]);
+        User::factory()->create(['last_seen_at' => now()->subDays(60)]);
+        User::factory()->supporter()->create(['last_seen_at' => now()->subDays(200)]);
+        User::factory()->create(['last_seen_at' => null]);
+        User::factory()->pending()->create();
+        User::factory()->suspended()->create();
+        User::factory()->create(['last_seen_at' => now(), 'anonymized_at' => now()->subDay()]);
+        User::factory()->create(['last_seen_at' => now()])->delete();
+
+        $this->fetch()
+            ->assertJsonPath('kpis.active_members.value', 2)
+            ->assertJsonPath('kpis.active_members.previous', null)
+            ->assertJsonPath('members.by_role', ['USER' => 2, 'SUPPORTER' => 1, 'MEMBER' => 2])
+            ->assertJsonPath('members.status', ['PENDING' => 1, 'ACTIVE' => 5, 'SUSPENDED' => 1, 'REJECTED' => 0])
+            ->assertJsonPath('members.activity', ['last_30d' => 1, 'last_90d' => 2, 'inactive' => 3]);
+    }
+
+    // ── Loans ──────────────────────────────────────────────────────────
+
+    public function test_loans_count_single_and_package_loans_once_and_skip_cancelled(): void
+    {
+        $this->loan(['start_date' => '2026-06-01']);
+        $this->loan(['start_date' => '2026-06-02', 'status' => 'CANCELLED', 'cancelled_at' => '2026-06-02 10:00:00']);
+        $this->loan(['start_date' => '2026-05-10']); // previous period
+
+        $packageLoan = PackageLoan::factory()->create([
+            'package_id' => Package::factory(),
+            'user_id' => $this->borrower->id,
+            'start_date' => '2026-06-03',
+        ]);
+        $this->loan(['start_date' => '2026-06-03', 'package_loan_id' => $packageLoan->id]);
+        $this->loan(['start_date' => '2026-06-03', 'package_loan_id' => $packageLoan->id]);
+
+        $response = $this->fetch('30d')
+            ->assertJsonPath('kpis.loans.value', 2)
+            ->assertJsonPath('kpis.loans.previous', 1);
+
+        $this->assertSame(1, array_sum(array_column((array) $response->json('loans.series.single'), 'value')));
+        $this->assertSame(1, array_sum(array_column((array) $response->json('loans.series.package'), 'value')));
+    }
+
+    public function test_top_games_count_every_game_loan_in_the_period(): void
+    {
+        $popular = Game::factory()->create(['title' => 'Popular']);
+        $other = Game::factory()->create(['title' => 'Other']);
+
+        $this->loan(['start_date' => '2026-06-01'], $popular);
+        $this->loan(['start_date' => '2026-06-05'], $popular);
+        $packageLoan = PackageLoan::factory()->create(['user_id' => $this->borrower->id, 'start_date' => '2026-06-07']);
+        $this->loan(['start_date' => '2026-06-07', 'package_loan_id' => $packageLoan->id], $popular);
+        $this->loan(['start_date' => '2026-06-02'], $other);
+        $this->loan(['start_date' => '2026-01-02'], $other); // outside the period
+
+        $this->fetch('30d')
+            ->assertJsonPath('loans.top_games', [
+                ['game_id' => $popular->id, 'title' => 'Popular', 'count' => 3],
+                ['game_id' => $other->id, 'title' => 'Other', 'count' => 1],
+            ]);
+    }
+
+    public function test_shelf_warmers_list_never_borrowed_games_first(): void
+    {
+        $recent = Game::factory()->create(['title' => 'Recent']);
+        $this->loan(['start_date' => '2026-06-01'], $recent);
+
+        $old = Game::factory()->create(['title' => 'Old']);
+        $this->loan(['start_date' => '2025-03-01'], $old);
+
+        $never = Game::factory()->create(['title' => 'Never', 'created_at' => '2025-01-01 10:00:00']);
+        Copy::factory()->create(['game_id' => $never->id]);
+
+        // Not borrowable, so never a shelf warmer.
+        $locked = Game::factory()->create(['title' => 'Locked']);
+        Copy::factory()->locked()->create(['game_id' => $locked->id]);
+        $inactive = Game::factory()->inactive()->create(['title' => 'Inactive']);
+        Copy::factory()->create(['game_id' => $inactive->id]);
+
+        $this->fetch()
+            ->assertJsonPath('loans.shelf_warmers', [
+                ['game_id' => $never->id, 'title' => 'Never', 'last_loan_at' => null, 'added_at' => '2025-01-01'],
+                ['game_id' => $old->id, 'title' => 'Old', 'last_loan_at' => '2025-03-01', 'added_at' => '2026-06-17'],
+                ['game_id' => $recent->id, 'title' => 'Recent', 'last_loan_at' => '2026-06-01', 'added_at' => '2026-06-17'],
+            ]);
+    }
+
+    public function test_duration_extension_and_overdue_rates(): void
+    {
+        $onTime = $this->loan([
+            'start_date' => '2026-06-01',
+            'due_date' => '2026-06-15',
+            'handed_out_at' => '2026-06-01 10:00:00',
+            'returned_at' => '2026-06-11 10:00:00',
+            'status' => 'RETURNED',
+        ]);
+        $this->loan([
+            'start_date' => '2026-06-01',
+            'due_date' => '2026-06-14',
+            'handed_out_at' => '2026-06-01 10:00:00',
+            'returned_at' => '2026-06-16 22:00:00',
+            'status' => 'RETURNED',
+        ]);
+        Extension::factory()->create(['loan_id' => $onTime->id, 'status' => 'APPROVED']);
+
+        $this->fetch('30d')
+            ->assertJsonPath('loans.avg_duration_days', 12.8)
+            ->assertJsonPath('loans.extension_rate', 0.5)
+            ->assertJsonPath('loans.overdue_rate', 0.5);
+    }
+
+    public function test_rates_are_null_without_data(): void
+    {
+        $this->fetch()
+            ->assertJsonPath('loans.avg_duration_days', null)
+            ->assertJsonPath('loans.extension_rate', null)
+            ->assertJsonPath('loans.overdue_rate', null)
+            ->assertJsonPath('kpis.utilization.value', null);
+    }
+
+    public function test_utilization_is_the_share_of_borrowable_copies_out(): void
+    {
+        $this->loan(); // its copy is out
+        Copy::factory()->create(); // available
+        Copy::factory()->locked()->create(); // not borrowable
+
+        $this->fetch()->assertJsonPath('kpis.utilization.value', 0.5);
+    }
+
+    public function test_most_reserved_games(): void
+    {
+        $wanted = Game::factory()->create(['title' => 'Wanted']);
+        Reservation::factory()->count(2)->sequence(['position' => 1], ['position' => 2])->create(['game_id' => $wanted->id]);
+        $less = Game::factory()->create(['title' => 'Less']);
+        Reservation::factory()->create(['game_id' => $less->id]);
+
+        $this->fetch()->assertJsonPath('loans.most_reserved', [
+            ['game_id' => $wanted->id, 'title' => 'Wanted', 'waiting' => 2],
+            ['game_id' => $less->id, 'title' => 'Less', 'waiting' => 1],
+        ]);
+    }
+
+    public function test_loans_by_location_merge_single_and_package_loans(): void
+    {
+        $location = PickupLocation::factory()->create(['name' => 'Ludothek']);
+        $this->loan(['start_date' => '2026-06-01', 'pickup_location_id' => $location->id]);
+        $this->loan(['start_date' => '2026-06-02', 'pickup_location_id' => $location->id]);
+        PackageLoan::factory()->create([
+            'user_id' => $this->borrower->id,
+            'start_date' => '2026-06-03',
+            'pickup_location_id' => $location->id,
+        ]);
+        $this->loan(['start_date' => '2026-06-04']);
+        $location->delete(); // soft-deleted locations keep their name
+
+        $this->fetch('30d')->assertJsonPath('loans.by_location', [
+            ['location_id' => $location->id, 'location' => 'Ludothek', 'count' => 3],
+            ['location_id' => null, 'location' => null, 'count' => 1],
+        ]);
+    }
+
+    // ── Range "all" & privacy ──────────────────────────────────────────
+
+    public function test_all_range_starts_at_first_activity_without_previous_period(): void
+    {
+        $this->loan(['start_date' => '2023-11-20']);
+
+        $response = $this->fetch('all')
+            ->assertJsonPath('from', '2023-11-20')
+            ->assertJsonPath('bucket', 'month')
+            ->assertJsonPath('kpis.loans.value', 1)
+            ->assertJsonPath('kpis.loans.previous', null)
+            ->assertJsonPath('previous_from', null);
+
+        /** @var list<array{start: string, value: int}> $series */
+        $series = $response->json('loans.series.single');
+        $this->assertSame('2023-11-01', $series[0]['start']);
+        $this->assertSame(1, $series[0]['value']);
+        $this->assertSame('2026-06-01', end($series)['start']);
+    }
+
+    public function test_response_contains_no_personal_data(): void
+    {
+        $person = User::factory()->member()->create([
+            'name' => 'Erika Mustermann',
+            'email' => 'erika@example.test',
+            'created_at' => '2026-06-10 09:00:00',
+            'last_seen_at' => now(),
+        ]);
+        $this->loan(['start_date' => '2026-06-01', 'user_id' => $person->id]);
+
+        $content = (string) $this->fetch('30d')->getContent();
+
+        $this->assertStringNotContainsString('Erika', $content);
+        $this->assertStringNotContainsString('erika@example.test', $content);
+        $this->assertStringNotContainsString('user_id', $content);
+    }
+}

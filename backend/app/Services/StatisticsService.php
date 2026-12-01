@@ -1,0 +1,476 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Copy;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Aggregated, anonymous figures for the admin statistics page.
+ *
+ * Definitions used throughout:
+ * - Periods are whole days in app time (UTC), from the start of the first
+ *   day up to the end of today. The previous period is the same number of
+ *   days right before it; the "all" range has none.
+ * - A registration is a non-admin account created in the period, including
+ *   accounts that were deleted or anonymized later.
+ * - A loan is a booking whose start_date falls in the period and that was
+ *   not cancelled. "Single" loans are game loans outside a package; a
+ *   package loan counts once. Top games count every game loan, including
+ *   the games inside a package.
+ * - An active member is an ACTIVE, non-anonymized, non-admin account seen
+ *   within the last ACTIVE_WINDOW_DAYS days. It is a snapshot of today.
+ * - Only counts and game titles leave this class, never user data.
+ */
+final class StatisticsService
+{
+    /** Range key => number of days, null for everything. */
+    public const RANGES = ['30d' => 30, '90d' => 90, '365d' => 365, 'all' => null];
+
+    public const DEFAULT_RANGE = '90d';
+
+    public const ACTIVE_WINDOW_DAYS = 90;
+
+    private const LIST_LIMIT = 10;
+
+    private const CACHE_MINUTES = 10;
+
+    private const ROLES = ['USER', 'SUPPORTER', 'MEMBER'];
+
+    private const STATUSES = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED'];
+
+    /** @return array<string, mixed> */
+    public function forRange(string $range): array
+    {
+        /** @var array<string, mixed> */
+        return Cache::remember(
+            "admin-statistics:{$range}",
+            now()->addMinutes(self::CACHE_MINUTES),
+            fn (): array => $this->build($range),
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function build(string $range): array
+    {
+        $days = self::RANGES[$range];
+        $end = CarbonImmutable::tomorrow();
+        $start = $days === null ? $this->firstActivityDay() : $end->subDays($days);
+        $previous = $days === null ? null : [$start->subDays($days), $start];
+        $bucket = match ($range) {
+            '30d' => 'day',
+            '90d' => 'week',
+            default => 'month',
+        };
+
+        return [
+            'range' => $range,
+            'from' => $start->toDateString(),
+            'to' => $end->subDay()->toDateString(),
+            'previous_from' => $previous ? $previous[0]->toDateString() : null,
+            'previous_to' => $previous ? $previous[1]->subDay()->toDateString() : null,
+            'bucket' => $bucket,
+            'generated_at' => now()->toIso8601String(),
+            'kpis' => [
+                'registrations' => [
+                    'value' => $this->registrations($start, $end)->count(),
+                    'previous' => $previous ? $this->registrations(...$previous)->count() : null,
+                ],
+                'loans' => [
+                    'value' => $this->loanCount($start, $end),
+                    'previous' => $previous ? $this->loanCount(...$previous) : null,
+                ],
+                'active_members' => [
+                    'value' => $this->activeMembers(self::ACTIVE_WINDOW_DAYS),
+                    'previous' => null,
+                ],
+                'utilization' => [
+                    'value' => $this->utilization(),
+                    'previous' => null,
+                ],
+            ],
+            'members' => [
+                'registrations_series' => $this->series($this->registrations($start, $end), 'users.created_at', $start, $end, $bucket),
+                'by_role' => $this->countBy($this->realMembers()->where('status', 'ACTIVE'), 'role', self::ROLES),
+                'status' => $this->countBy($this->realMembers(), 'status', self::STATUSES),
+                'activity' => $this->activity(),
+            ],
+            'loans' => [
+                'series' => [
+                    'single' => $this->series($this->singleLoans($start, $end), 'loans.start_date', $start, $end, $bucket),
+                    'package' => $this->series($this->packageLoans($start, $end), 'package_loans.start_date', $start, $end, $bucket),
+                ],
+                'avg_duration_days' => $this->averageDurationDays($start, $end),
+                'extension_rate' => $this->extensionRate($start, $end),
+                'overdue_rate' => $this->overdueRate($start, $end),
+                'top_games' => $this->topGames($start, $end),
+                'shelf_warmers' => $this->shelfWarmers(),
+                'most_reserved' => $this->mostReserved(),
+                'by_location' => $this->byLocation($start, $end),
+            ],
+        ];
+    }
+
+    // ── Members ────────────────────────────────────────────────────────
+
+    private function registrations(CarbonImmutable $start, CarbonImmutable $end): Builder
+    {
+        return DB::table('users')
+            ->where('role', '!=', 'ADMIN')
+            ->where('created_at', '>=', $start->toDateTimeString())
+            ->where('created_at', '<', $end->toDateTimeString());
+    }
+
+    /** Current, real accounts: not deleted, not anonymized, not admins. */
+    private function realMembers(): Builder
+    {
+        return DB::table('users')
+            ->whereNull('deleted_at')
+            ->whereNull('anonymized_at')
+            ->where('role', '!=', 'ADMIN');
+    }
+
+    private function activeMembers(int $withinDays): int
+    {
+        return $this->realMembers()
+            ->where('status', 'ACTIVE')
+            ->where('last_seen_at', '>=', CarbonImmutable::now()->subDays($withinDays)->toDateTimeString())
+            ->count();
+    }
+
+    /**
+     * Active accounts by when they were last seen. The 30- and 90-day
+     * figures are cumulative; inactive is everyone not seen within 90 days.
+     *
+     * @return array{last_30d: int, last_90d: int, inactive: int}
+     */
+    private function activity(): array
+    {
+        $total = $this->realMembers()->where('status', 'ACTIVE')->count();
+        $last90 = $this->activeMembers(90);
+
+        return [
+            'last_30d' => $this->activeMembers(30),
+            'last_90d' => $last90,
+            'inactive' => $total - $last90,
+        ];
+    }
+
+    // ── Loans ──────────────────────────────────────────────────────────
+
+    /** Every game loan that was not cancelled, inside a package or not. */
+    private function gameLoans(): Builder
+    {
+        return DB::table('loans')->whereNull('loans.cancelled_at');
+    }
+
+    private function singleLoans(CarbonImmutable $start, CarbonImmutable $end): Builder
+    {
+        return $this->gameLoans()
+            ->whereNull('loans.package_loan_id')
+            ->where('loans.start_date', '>=', $start->toDateString())
+            ->where('loans.start_date', '<', $end->toDateString());
+    }
+
+    private function packageLoans(CarbonImmutable $start, CarbonImmutable $end): Builder
+    {
+        return DB::table('package_loans')
+            ->whereNull('cancelled_at')
+            ->where('start_date', '>=', $start->toDateString())
+            ->where('start_date', '<', $end->toDateString());
+    }
+
+    private function loanCount(CarbonImmutable $start, CarbonImmutable $end): int
+    {
+        return $this->singleLoans($start, $end)->count() + $this->packageLoans($start, $end)->count();
+    }
+
+    /** Game loans that came back in the period. */
+    private function returnedLoans(CarbonImmutable $start, CarbonImmutable $end): Builder
+    {
+        return $this->gameLoans()
+            ->where('loans.status', 'RETURNED')
+            ->where('loans.returned_at', '>=', $start->toDateTimeString())
+            ->where('loans.returned_at', '<', $end->toDateTimeString());
+    }
+
+    /** Share of borrowable copies that are out right now. */
+    private function utilization(): ?float
+    {
+        $out = Copy::query()->whereHas('activeLoans')->count();
+        $available = Copy::query()
+            ->whereIn('condition', Copy::APPROVED_CONDITIONS)
+            ->whereDoesntHave('activeLoans')
+            ->count();
+
+        return $this->ratio($out, $out + $available);
+    }
+
+    private function averageDurationDays(CarbonImmutable $start, CarbonImmutable $end): ?float
+    {
+        $seconds = match (DB::connection()->getDriverName()) {
+            'sqlite' => '(julianday(loans.returned_at) - julianday(loans.handed_out_at)) * 86400',
+            default => 'TIMESTAMPDIFF(SECOND, loans.handed_out_at, loans.returned_at)',
+        };
+
+        $average = $this->returnedLoans($start, $end)
+            ->whereNotNull('loans.handed_out_at')
+            ->selectRaw("AVG({$seconds}) as average")
+            ->value('average');
+
+        return is_numeric($average) ? round((float) $average / 86400, 1) : null;
+    }
+
+    /** Share of single loans started in the period that were extended. */
+    private function extensionRate(CarbonImmutable $start, CarbonImmutable $end): ?float
+    {
+        $total = $this->singleLoans($start, $end)->count();
+        $extended = $this->singleLoans($start, $end)
+            ->whereExists(fn (Builder $q) => $q->from('extensions')
+                ->whereColumn('extensions.loan_id', 'loans.id')
+                ->where('extensions.status', 'APPROVED'))
+            ->count();
+
+        return $this->ratio($extended, $total);
+    }
+
+    /** Share of loans returned in the period that came back after the due date. */
+    private function overdueRate(CarbonImmutable $start, CarbonImmutable $end): ?float
+    {
+        $total = $this->returnedLoans($start, $end)->count();
+        $late = $this->returnedLoans($start, $end)
+            ->whereRaw('DATE(loans.returned_at) > loans.due_date')
+            ->count();
+
+        return $this->ratio($late, $total);
+    }
+
+    /** @return list<array{game_id: int, title: string, count: int}> */
+    private function topGames(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        return array_values($this->gameLoans()
+            ->join('copies', 'copies.id', '=', 'loans.copy_id')
+            ->join('games', 'games.id', '=', 'copies.game_id')
+            ->where('loans.start_date', '>=', $start->toDateString())
+            ->where('loans.start_date', '<', $end->toDateString())
+            ->groupBy('games.id', 'games.title')
+            ->orderByDesc('total')
+            ->orderBy('games.title')
+            ->limit(self::LIST_LIMIT)
+            ->get(['games.id', 'games.title', DB::raw('COUNT(*) as total')])
+            ->map(fn (object $row): array => [
+                'game_id' => $this->int($row, 'id'),
+                'title' => $this->string($row, 'title'),
+                'count' => $this->int($row, 'total'),
+            ])
+            ->all());
+    }
+
+    /**
+     * Active games with a borrowable copy whose last loan lies furthest
+     * back. Never-borrowed games come first, oldest additions first. This
+     * looks at all time, independent of the selected range.
+     *
+     * @return list<array{game_id: int, title: string, last_loan_at: string|null, added_at: string|null}>
+     */
+    private function shelfWarmers(): array
+    {
+        $lastLoans = $this->gameLoans()
+            ->join('copies', 'copies.id', '=', 'loans.copy_id')
+            ->groupBy('copies.game_id')
+            ->select('copies.game_id', DB::raw('MAX(loans.start_date) as last_loan_at'));
+
+        return array_values(DB::table('games')
+            ->leftJoinSub($lastLoans, 'last_loans', 'last_loans.game_id', '=', 'games.id')
+            ->where('games.is_active', true)
+            ->whereExists(fn (Builder $q) => $q->from('copies')
+                ->whereColumn('copies.game_id', 'games.id')
+                ->whereIn('copies.condition', Copy::APPROVED_CONDITIONS))
+            ->orderByRaw('last_loan_at IS NOT NULL')
+            ->orderBy('last_loan_at')
+            ->orderBy('games.created_at')
+            ->orderBy('games.id')
+            ->limit(self::LIST_LIMIT)
+            ->get(['games.id', 'games.title', 'games.created_at', 'last_loan_at'])
+            ->map(fn (object $row): array => [
+                'game_id' => $this->int($row, 'id'),
+                'title' => $this->string($row, 'title'),
+                'last_loan_at' => $this->dateOrNull($row, 'last_loan_at'),
+                'added_at' => $this->dateOrNull($row, 'created_at'),
+            ])
+            ->all());
+    }
+
+    /** @return list<array{game_id: int, title: string, waiting: int}> */
+    private function mostReserved(): array
+    {
+        return array_values(DB::table('reservations')
+            ->join('games', 'games.id', '=', 'reservations.game_id')
+            ->groupBy('games.id', 'games.title')
+            ->orderByDesc('waiting')
+            ->orderBy('games.title')
+            ->limit(self::LIST_LIMIT)
+            ->get(['games.id', 'games.title', DB::raw('COUNT(*) as waiting')])
+            ->map(fn (object $row): array => [
+                'game_id' => $this->int($row, 'id'),
+                'title' => $this->string($row, 'title'),
+                'waiting' => $this->int($row, 'waiting'),
+            ])
+            ->all());
+    }
+
+    /**
+     * Single and package loans per pickup location. Loans without a
+     * location (handed over directly) have a null location.
+     *
+     * @return list<array{location_id: int|null, location: string|null, count: int}>
+     */
+    private function byLocation(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $counts = [];
+        $queries = [
+            'loans.pickup_location_id' => $this->singleLoans($start, $end),
+            'package_loans.pickup_location_id' => $this->packageLoans($start, $end),
+        ];
+
+        foreach ($queries as $column => $query) {
+            $rows = $query
+                ->groupBy($column)
+                ->get([$column.' as location_id', DB::raw('COUNT(*) as total')]);
+
+            foreach ($rows as $row) {
+                $id = $row->location_id === null ? null : $this->int($row, 'location_id');
+                $key = $id ?? 0;
+                $counts[$key] = ['id' => $id, 'count' => ($counts[$key]['count'] ?? 0) + $this->int($row, 'total')];
+            }
+        }
+
+        /** @var array<int, string> $names soft-deleted locations keep their name */
+        $names = DB::table('pickup_locations')
+            ->whereIn('id', array_filter(array_column($counts, 'id')))
+            ->pluck('name', 'id')
+            ->all();
+
+        $result = array_map(fn (array $entry): array => [
+            'location_id' => $entry['id'],
+            'location' => $entry['id'] === null ? null : ($names[$entry['id']] ?? null),
+            'count' => $entry['count'],
+        ], array_values($counts));
+
+        usort($result, fn (array $a, array $b): int => $b['count'] <=> $a['count']);
+
+        return $result;
+    }
+
+    // ── Helpers ────────────────────────────────────────────────────────
+
+    /**
+     * Counts per bucket, with empty buckets filled in. The database only
+     * groups by day, which every driver does the same way; weeks (ISO,
+     * starting Monday) and months are folded together here.
+     *
+     * @param  literal-string  $column  qualified date or datetime column
+     * @return list<array{start: string, value: int}>
+     */
+    private function series(Builder $query, string $column, CarbonImmutable $start, CarbonImmutable $end, string $bucket): array
+    {
+        $perDay = $query
+            ->groupByRaw("DATE({$column})")
+            ->get([DB::raw("DATE({$column}) as day"), DB::raw('COUNT(*) as total')]);
+
+        $buckets = [];
+        for ($cursor = $this->bucketStart($start, $bucket); $cursor < $end; $cursor = $this->nextBucket($cursor, $bucket)) {
+            $buckets[$cursor->toDateString()] = 0;
+        }
+
+        foreach ($perDay as $row) {
+            $key = $this->bucketStart(CarbonImmutable::parse($this->string($row, 'day')), $bucket)->toDateString();
+            if (array_key_exists($key, $buckets)) {
+                $buckets[$key] += $this->int($row, 'total');
+            }
+        }
+
+        return array_map(
+            fn (string $day, int $value): array => ['start' => $day, 'value' => $value],
+            array_keys($buckets),
+            array_values($buckets),
+        );
+    }
+
+    private function bucketStart(CarbonImmutable $day, string $bucket): CarbonImmutable
+    {
+        return match ($bucket) {
+            'week' => $day->startOfWeek(CarbonImmutable::MONDAY),
+            'month' => $day->startOfMonth(),
+            default => $day->startOfDay(),
+        };
+    }
+
+    private function nextBucket(CarbonImmutable $cursor, string $bucket): CarbonImmutable
+    {
+        return match ($bucket) {
+            'week' => $cursor->addWeek(),
+            'month' => $cursor->addMonthNoOverflow(),
+            default => $cursor->addDay(),
+        };
+    }
+
+    /**
+     * @param  list<string>  $keys  values that always appear, even with zero
+     * @return array<string, int>
+     */
+    private function countBy(Builder $query, string $column, array $keys): array
+    {
+        $counts = array_fill_keys($keys, 0);
+        $rows = $query->groupBy($column)->get([$column, DB::raw('COUNT(*) as total')]);
+
+        foreach ($rows as $row) {
+            $counts[$this->string($row, $column)] = $this->int($row, 'total');
+        }
+
+        return $counts;
+    }
+
+    /** First day anything happened, for the "all" range. */
+    private function firstActivityDay(): CarbonImmutable
+    {
+        $candidates = array_filter([
+            DB::table('users')->where('role', '!=', 'ADMIN')->min('created_at'),
+            $this->gameLoans()->min('start_date'),
+            DB::table('package_loans')->whereNull('cancelled_at')->min('start_date'),
+        ], 'is_string');
+
+        return $candidates === []
+            ? CarbonImmutable::today()
+            : CarbonImmutable::parse(min($candidates))->startOfDay();
+    }
+
+    private function ratio(int $part, int $whole): ?float
+    {
+        return $whole === 0 ? null : round($part / $whole, 3);
+    }
+
+    private function int(object $row, string $key): int
+    {
+        $value = $row->{$key} ?? 0;
+
+        return is_numeric($value) ? (int) $value : 0;
+    }
+
+    private function string(object $row, string $key): string
+    {
+        $value = $row->{$key} ?? '';
+
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    private function dateOrNull(object $row, string $key): ?string
+    {
+        $value = $row->{$key} ?? null;
+
+        return is_string($value) ? CarbonImmutable::parse($value)->toDateString() : null;
+    }
+}

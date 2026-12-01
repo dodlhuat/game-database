@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\GameImportExportController;
 use App\Http\Controllers\Admin\MechanicController as AdminMechanicController;
 use App\Http\Controllers\Admin\NewsletterController;
 use App\Http\Controllers\Admin\PickupEventController;
+use App\Http\Controllers\Admin\StatisticsController;
 use App\Http\Controllers\Admin\TagController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\EmailVerificationController;
@@ -239,6 +240,9 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
 
     // Dashboard-Übersicht
     Route::get('/dashboard', [App\Http\Controllers\Admin\DashboardController::class, 'index']);
+
+    // Statistiken
+    Route::get('/statistics', [StatisticsController::class, 'index']);
 
     // E-Mail-Log
     Route::get('/email-logs', [EmailLogController::class, 'index']);
