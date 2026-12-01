@@ -49,6 +49,7 @@ export interface AdminStatistics {
     by_role: Record<'USER' | 'SUPPORTER' | 'MEMBER', number>
     status: Record<'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED', number>
     activity: { last_30d: number; last_90d: number; inactive: number }
+    newsletter: { opted_in: number; opt_in_rate: number | null; sent: number; recipients: number }
   }
   loans: {
     series: { single: StatisticsPoint[]; package: StatisticsPoint[] }

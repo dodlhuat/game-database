@@ -61,6 +61,7 @@ function statistics(range: StatisticsRange = '90d', overrides: Partial<AdminStat
       by_role: { USER: 80, SUPPORTER: 30, MEMBER: 100 },
       status: { PENDING: 4, ACTIVE: 210, SUSPENDED: 0, REJECTED: 3 },
       activity: { last_30d: 120, last_90d: 170, inactive: 40 },
+      newsletter: { opted_in: 120, opt_in_rate: 0.571, sent: 2, recipients: 236 },
     },
     loans: {
       series: {
@@ -355,6 +356,35 @@ describe('admin/statistics.vue', () => {
     expect(links).toHaveLength(1)
     expect(links[0]!.text()).toBe('4 warten auf Freischaltung')
     expect(links[0]!.attributes('href')).toBe('/admin/users?status=PENDING')
+  })
+
+  it('shows the newsletter reach and what went out', async () => {
+    const w = await mountPage()
+
+    const panel = w.find('.newsletter')
+    const text = panel.text().replace(/\s/g, ' ')
+    expect(text).toContain('57 %')
+    expect(panel.find('[role="meter"]').attributes('aria-valuenow')).toBe('57')
+    expect(text).toContain('120 Mitglieder wollen ihn bekommen')
+    expect(text).toContain('2 Ausgaben an 236 Empfänger im Zeitraum')
+    expect(panel.find('.status-link').attributes('href')).toBe('/admin/newsletters')
+  })
+
+  it('says when no newsletter went out', async () => {
+    const base = statistics()
+    getMock.mockResolvedValueOnce(
+      statistics('90d', {
+        members: {
+          ...base.members,
+          newsletter: { opted_in: 1, opt_in_rate: 0.5, sent: 0, recipients: 0 },
+        },
+      })
+    )
+    const w = await mountPage()
+
+    const text = w.find('.newsletter').text()
+    expect(text).toContain('1 Mitglied will ihn bekommen')
+    expect(text).toContain('Im Zeitraum wurde kein Newsletter verschickt.')
   })
 
   it('ranks the top games and links them', async () => {

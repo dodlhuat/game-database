@@ -7,6 +7,7 @@ use App\Models\DamageReport;
 use App\Models\Extension;
 use App\Models\Game;
 use App\Models\Loan;
+use App\Models\Newsletter;
 use App\Models\Package;
 use App\Models\PackageLoan;
 use App\Models\PickupLocation;
@@ -165,6 +166,32 @@ class StatisticsTest extends TestCase
             ->assertJsonPath('members.by_role', ['USER' => 2, 'SUPPORTER' => 1, 'MEMBER' => 2])
             ->assertJsonPath('members.status', ['PENDING' => 1, 'ACTIVE' => 5, 'SUSPENDED' => 1, 'REJECTED' => 0])
             ->assertJsonPath('members.activity', ['last_30d' => 1, 'last_90d' => 2, 'inactive' => 3]);
+    }
+
+    public function test_newsletter_opt_ins_and_issues_sent_in_the_period(): void
+    {
+        // The borrower from setUp is an active member without opt-in.
+        User::factory()->count(3)->create(['newsletter_opt_in' => true]);
+        User::factory()->pending()->create(['newsletter_opt_in' => true]); // not active
+        User::factory()->admin()->create(['newsletter_opt_in' => true]); // admins never count
+
+        $issue = fn (?string $sentAt, int $recipients) => Newsletter::create([
+            'subject' => 'Neu im Regal',
+            'body' => '<p>Hallo</p>',
+            'sent_at' => $sentAt,
+            'recipient_count' => $recipients,
+        ]);
+        $issue('2026-06-01 09:00:00', 10);
+        $issue('2026-06-15 09:00:00', 12);
+        $issue('2026-05-01 09:00:00', 9); // previous period
+        $issue(null, 0); // draft
+
+        $this->fetch('30d')->assertJsonPath('members.newsletter', [
+            'opted_in' => 3,
+            'opt_in_rate' => 0.75,
+            'sent' => 2,
+            'recipients' => 22,
+        ]);
     }
 
     // ── Loans ──────────────────────────────────────────────────────────

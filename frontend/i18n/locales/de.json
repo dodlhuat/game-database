@@ -1240,7 +1240,13 @@
         "activity_90": "31–90 Tage",
         "activity_inactive": "länger oder nie",
         "pending": "{n} wartet auf Freischaltung | {n} warten auf Freischaltung",
-        "suspended": "{n} gesperrt"
+        "suspended": "{n} gesperrt",
+        "newsletter": "Newsletter",
+        "newsletter_hint": "aktive Mitglieder mit Anmeldung, Stand heute",
+        "opted_in": "{n} Mitglied will ihn bekommen | {n} Mitglieder wollen ihn bekommen",
+        "sent": "{sent} Ausgabe an {recipients} Empfänger im Zeitraum | {sent} Ausgaben an {recipients} Empfänger im Zeitraum",
+        "sent_none": "Im Zeitraum wurde kein Newsletter verschickt.",
+        "newsletters_link": "Newsletter verwalten"
       },
       "loans": {
         "title": "Verleih",

@@ -97,6 +97,7 @@ final class StatisticsService
                 'by_role' => $this->countBy($this->realMembers()->where('status', 'ACTIVE'), 'role', self::ROLES),
                 'status' => $this->countBy($this->realMembers(), 'status', self::STATUSES),
                 'activity' => $this->activity(),
+                'newsletter' => $this->newsletter($start, $end),
             ],
             'loans' => [
                 'series' => [
@@ -176,6 +177,28 @@ final class StatisticsService
             'last_30d' => $this->activeMembers(30),
             'last_90d' => $last90,
             'inactive' => $total - $last90,
+        ];
+    }
+
+    /**
+     * Opt-ins among active members today, and the issues sent in the period.
+     *
+     * @return array{opted_in: int, opt_in_rate: float|null, sent: int, recipients: int}
+     */
+    private function newsletter(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $members = $this->realMembers()->where('status', 'ACTIVE');
+        $optedIn = (clone $members)->where('newsletter_opt_in', true)->count();
+        $sent = DB::table('newsletters')
+            ->whereNotNull('sent_at')
+            ->where('sent_at', '>=', $start->toDateTimeString())
+            ->where('sent_at', '<', $end->toDateTimeString());
+
+        return [
+            'opted_in' => $optedIn,
+            'opt_in_rate' => $this->ratio($optedIn, $members->count()),
+            'sent' => (clone $sent)->count(),
+            'recipients' => (int) $sent->sum('recipient_count'),
         ];
     }
 

@@ -8765,13 +8765,42 @@
                                                         "last_90d",
                                                         "inactive"
                                                     ]
+                                                },
+                                                "newsletter": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "opted_in": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "opt_in_rate": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "sent": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "recipients": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "opted_in",
+                                                        "opt_in_rate",
+                                                        "sent",
+                                                        "recipients"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "registrations_series",
                                                 "by_role",
                                                 "status",
-                                                "activity"
+                                                "activity",
+                                                "newsletter"
                                             ]
                                         },
                                         "loans": {

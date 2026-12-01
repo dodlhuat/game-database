@@ -6818,6 +6818,12 @@ export interface operations {
                 last_90d: number
                 inactive: number
               }
+              newsletter: {
+                opted_in: number
+                opt_in_rate: number | null
+                sent: number
+                recipients: number
+              }
             }
             loans: {
               series: {

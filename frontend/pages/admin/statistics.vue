@@ -195,6 +195,43 @@
                   </div>
                 </div>
               </div>
+              <div class="panel panel--wide newsletter">
+                <div class="newsletter__head">
+                  <h3 class="panel__title">{{ $t('admin.statistics.members.newsletter') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.members.newsletter_hint') }}</p>
+                </div>
+                <div class="newsletter__reach">
+                  <p class="kpi__value">
+                    {{ formatPercent(stats.members.newsletter.opt_in_rate) }}
+                  </p>
+                  <div
+                    class="meter"
+                    role="meter"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    :aria-valuenow="Math.round((stats.members.newsletter.opt_in_rate ?? 0) * 100)"
+                    :aria-label="$t('admin.statistics.members.newsletter')"
+                  >
+                    <span
+                      class="meter__fill"
+                      :style="{ transform: `scaleX(${stats.members.newsletter.opt_in_rate ?? 0})` }"
+                    />
+                  </div>
+                  <p class="panel__more">
+                    {{ $t('admin.statistics.members.opted_in', stats.members.newsletter.opted_in) }}
+                  </p>
+                </div>
+                <div class="newsletter__sent">
+                  <p class="panel__more">{{ newsletterSentText }}</p>
+                  <div class="status-links">
+                    <NuxtLink to="/admin/newsletters" class="status-link">
+                      <span class="status-link__text">{{
+                        $t('admin.statistics.members.newsletters_link')
+                      }}</span>
+                    </NuxtLink>
+                  </div>
+                </div>
+              </div>
             </section>
 
             <!-- ── Verleih ────────────────────────────────────────── -->
@@ -728,6 +765,16 @@ function addedText(figure: { added: number; added_previous: number | null }): st
     n: formatCount(figure.added_previous),
   })}`
 }
+
+const newsletterSentText = computed(() => {
+  const n = stats.value?.members.newsletter
+  if (!n || n.sent === 0) return t('admin.statistics.members.sent_none')
+  return t(
+    'admin.statistics.members.sent',
+    { sent: formatCount(n.sent), recipients: formatCount(n.recipients) },
+    n.sent
+  )
+})
 
 const pendingCount = computed(() => stats.value?.members.status.PENDING ?? 0)
 const suspendedCount = computed(() => stats.value?.members.status.SUSPENDED ?? 0)
@@ -1903,6 +1950,35 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   .rank__item:first-child .rank__pos {
     color: var(--error-text);
+  }
+}
+
+// ─── Newsletter (Mitglieder) ───────────────────────────────────────
+// Third panel beside the pair: full width, its parts side by side when wide.
+.newsletter {
+  display: grid;
+  gap: 0.75rem;
+
+  .panel__hint {
+    margin-bottom: 0;
+  }
+
+  .panel__more {
+    margin-top: 0.4rem;
+  }
+
+  .status-links {
+    margin-top: 0.6rem;
+  }
+
+  @media (min-width: $bp-md) {
+    grid-template-columns: 1fr 1.2fr 1fr;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  @media (min-width: $bp-lg) {
+    grid-column: 1 / -1;
   }
 }
 
