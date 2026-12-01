@@ -150,7 +150,8 @@
     "empty": {
       "no_active_loans": "Keine aktiven Ausleihen vorhanden.",
       "no_reservations": "Keine aktiven Reservierungen.",
-      "no_loan_history": "Noch keine zurückgegebenen Ausleihen."
+      "no_loan_history": "Noch keine zurückgegebenen Ausleihen.",
+      "no_chart_data": "Keine Daten in diesem Zeitraum."
     }
   },
   "newsletter_unsubscribe": {

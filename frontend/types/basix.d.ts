@@ -223,3 +223,42 @@ declare module '@dodlhuat/basix/js/context-menu' {
     destroy(): void
   }
 }
+
+declare module '@dodlhuat/basix/js/chart' {
+  export type ChartType = 'line' | 'area' | 'column' | 'bar' | 'pie'
+  export type ChartCurve = 'smooth' | 'linear' | 'step'
+  export interface ChartDataPoint {
+    label: string
+    value: number
+  }
+  export interface ChartSeries {
+    name: string
+    data: ChartDataPoint[]
+    color?: string
+  }
+  export interface ChartOptions {
+    type: ChartType
+    series: ChartSeries[]
+    title?: string
+    subtitle?: string
+    height?: number
+    showLegend?: boolean
+    showGrid?: boolean
+    showDataLabels?: boolean
+    animate?: boolean
+    curve?: ChartCurve
+    stacked?: boolean
+    innerRadius?: number
+    yMin?: number
+    yMax?: number
+    iconBasePath?: string
+    emptyMessage?: string
+    onPointClick?: (series: ChartSeries, point: ChartDataPoint, index: number) => void
+  }
+  export class Chart {
+    constructor(selector: string | HTMLElement, options: ChartOptions)
+    update(series: ChartSeries[]): void
+    setType(type: ChartType): void
+    destroy(): void
+  }
+}
