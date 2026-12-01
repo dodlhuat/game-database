@@ -642,7 +642,8 @@
       "loan_settings": "Ausleih-Einstellungen",
       "email_logs": "E-Mail-Protokoll",
       "package_loans": "Paket-Ausleihen",
-      "copy_review": "Rückgaben prüfen"
+      "copy_review": "Rückgaben prüfen",
+      "statistics": "Statistiken"
     },
     "table": {
       "name": "Name",
@@ -1197,6 +1198,77 @@
         "save": "Fehler beim Speichern.",
         "order": "Reihenfolge konnte nicht gespeichert werden.",
         "delete": "Fehler beim Löschen."
+      }
+    },
+    "statistics": {
+      "title": "Statistiken",
+      "tile_hint": "Mitglieder und Verleih im Zeitverlauf",
+      "range_label": "Zeitraum",
+      "ranges": {
+        "30d": "30 Tage",
+        "90d": "90 Tage",
+        "365d": "1 Jahr",
+        "all": "Gesamt"
+      },
+      "compared_with": "verglichen mit {period}",
+      "since_start": "seit den ersten Daten",
+      "generated": "Stand {time} · bis zu 10 Minuten zwischengespeichert",
+      "retry": "Erneut laden",
+      "buckets": {
+        "day": "Tag",
+        "week": "Woche",
+        "month": "Monat"
+      },
+      "kpi": {
+        "loans": "Ausleihen",
+        "loans_hint": "Einzelspiele und Pakete, ohne Stornos",
+        "previous": "vorher {n}",
+        "registrations": "Neuanmeldungen",
+        "active_members": "Aktive Mitglieder",
+        "active_members_hint": "in den letzten 90 Tagen da",
+        "utilization": "Auslastung",
+        "utilization_hint": "der ausleihbaren Exemplare sind unterwegs",
+        "today": "Stand heute"
+      },
+      "members": {
+        "title": "Mitglieder",
+        "registrations_chart": "Neuanmeldungen pro {bucket}",
+        "roles": "Zusammensetzung",
+        "roles_hint": "aktive Konten nach Rolle",
+        "activity": "Zuletzt gesehen",
+        "activity_hint": "aktive Konten nach letztem Besuch",
+        "activity_30": "in 30 Tagen",
+        "activity_90": "31–90 Tage",
+        "activity_inactive": "länger oder nie",
+        "pending": "{n} wartet auf Freischaltung | {n} warten auf Freischaltung",
+        "suspended": "{n} gesperrt"
+      },
+      "loans": {
+        "title": "Verleih",
+        "chart": "Ausleihen pro {bucket}",
+        "single": "Einzelspiele",
+        "package": "Pakete",
+        "avg_duration": "Ø Ausleihdauer",
+        "days": "Tage",
+        "extension_rate": "verlängert",
+        "overdue_rate": "zu spät zurück",
+        "rates_hint": "bezogen auf Ausleihen bzw. Rückgaben im Zeitraum",
+        "top": "Am beliebtesten",
+        "top_hint": "meistverliehen im Zeitraum",
+        "shelf": "Ladenhüter",
+        "shelf_hint": "am längsten nicht verliehen, über alle Zeit",
+        "never": "noch nie verliehen",
+        "last": "zuletzt {since}",
+        "new_game": "hinzugefügt {since}",
+        "count": "{n} Ausleihe | {n} Ausleihen",
+        "reserved": "Wartelisten",
+        "reserved_hint": "die meisten Reservierungen, Stand heute",
+        "waiting": "{n} wartet | {n} warten",
+        "reserved_empty": "Gerade wartet niemand auf ein Spiel.",
+        "by_location": "Nach Abholort",
+        "by_location_hint": "Ausleihen im Zeitraum",
+        "no_location": "Ohne Abholort",
+        "empty": "Keine Ausleihen in diesem Zeitraum."
       }
     }
   },

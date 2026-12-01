@@ -7,6 +7,60 @@ export interface AdminStats {
   }
 }
 
+export type StatisticsRange = '30d' | '90d' | '365d' | 'all'
+export type StatisticsBucket = 'day' | 'week' | 'month'
+
+/** One bucket of a time series; `start` is the bucket's first day (YYYY-MM-DD). */
+export interface StatisticsPoint {
+  start: string
+  value: number
+}
+
+/** A count compared with the previous period; null where there is none. */
+export interface StatisticsKpi {
+  value: number | null
+  previous: number | null
+}
+
+export interface StatisticsGame {
+  game_id: number
+  title: string
+  slug: string
+}
+
+/** GET /admin/statistics — aggregated, anonymous figures (StatisticsService). */
+export interface AdminStatistics {
+  range: StatisticsRange
+  from: string
+  to: string
+  previous_from: string | null
+  previous_to: string | null
+  bucket: StatisticsBucket
+  generated_at: string
+  kpis: {
+    registrations: StatisticsKpi
+    loans: StatisticsKpi
+    active_members: StatisticsKpi
+    utilization: StatisticsKpi
+  }
+  members: {
+    registrations_series: StatisticsPoint[]
+    by_role: Record<'USER' | 'SUPPORTER' | 'MEMBER', number>
+    status: Record<'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED', number>
+    activity: { last_30d: number; last_90d: number; inactive: number }
+  }
+  loans: {
+    series: { single: StatisticsPoint[]; package: StatisticsPoint[] }
+    avg_duration_days: number | null
+    extension_rate: number | null
+    overdue_rate: number | null
+    top_games: (StatisticsGame & { count: number })[]
+    shelf_warmers: (StatisticsGame & { last_loan_at: string | null; added_at: string | null })[]
+    most_reserved: (StatisticsGame & { waiting: number })[]
+    by_location: { location_id: number | null; location: string | null; count: number }[]
+  }
+}
+
 /** Laravel paginator meta, as the admin list endpoints return it. */
 export interface PageMeta {
   current_page: number
@@ -37,6 +91,9 @@ export function useAdmin() {
 
   // Dashboard
   const fetchStats = () => api.get<AdminStats>('/admin/dashboard')
+
+  const fetchStatistics = (range: StatisticsRange) =>
+    api.get<AdminStatistics>('/admin/statistics', { params: { range } })
 
   // Games
   const fetchAdminGames = (params?: Record<string, string | number | boolean>) =>
@@ -149,6 +206,7 @@ export function useAdmin() {
 
   return {
     fetchStats,
+    fetchStatistics,
     fetchAdminGames,
     createGame,
     updateGame,

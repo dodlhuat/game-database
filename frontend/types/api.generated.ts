@@ -1634,6 +1634,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/admin/statistics': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Aggregated figures about members and loans for a fixed range */
+    get: operations['statistics.index']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/admin/tags': {
     parameters: {
       query?: never
@@ -6743,6 +6760,83 @@ export interface operations {
       }
       401: components['responses']['AuthenticationException']
       404: components['responses']['ModelNotFoundException']
+    }
+  }
+  'statistics.index': {
+    parameters: {
+      query?: {
+        range?: '30d' | '90d' | '365d' | 'all'
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            range: string | '90d'
+            from: string
+            to: string
+            previous_from: string | null
+            previous_to: string | null
+            /** @enum {string} */
+            bucket: 'day' | 'week' | 'month'
+            generated_at: string
+            kpis: {
+              registrations: {
+                value: number
+                previous: number | null
+              }
+              loans: {
+                value: number
+                previous: number | null
+              }
+              active_members: {
+                value: number
+                previous: null
+              }
+              utilization: {
+                value: number | null
+                previous: null
+              }
+            }
+            members: {
+              registrations_series: unknown[]
+              by_role: {
+                [key: string]: number
+              }
+              status: {
+                [key: string]: number
+              }
+              activity: {
+                last_30d: number
+                last_90d: number
+                inactive: number
+              }
+            }
+            loans: {
+              series: {
+                single: unknown[]
+                package: unknown[]
+              }
+              avg_duration_days: number | null
+              extension_rate: number | null
+              overdue_rate: number | null
+              top_games: unknown[]
+              shelf_warmers: unknown[]
+              most_reserved: unknown[]
+              by_location: unknown[]
+            }
+          }
+        }
+      }
+      401: components['responses']['AuthenticationException']
+      422: components['responses']['ValidationException']
     }
   }
   'tags.index': {

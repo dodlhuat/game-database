@@ -39,6 +39,9 @@
               }}</NuxtLink>
             </li>
             <li>
+              <NuxtLink to="/admin/statistics">{{ $t('admin.statistics.title') }}</NuxtLink>
+            </li>
+            <li>
               <NuxtLink to="/admin/games">{{ $t('admin.games.title') }}</NuxtLink>
             </li>
             <li>

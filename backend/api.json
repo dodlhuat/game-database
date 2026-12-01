@@ -8571,6 +8571,301 @@
                 }
             }
         },
+        "/admin/statistics": {
+            "get": {
+                "operationId": "statistics.index",
+                "summary": "Aggregated figures about members and loans for a fixed range",
+                "tags": [
+                    "Statistics"
+                ],
+                "parameters": [
+                    {
+                        "name": "range",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "30d",
+                                "90d",
+                                "365d",
+                                "all"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "range": {
+                                            "anyOf": [
+                                                {
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "90d"
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        "from": {
+                                            "type": "string"
+                                        },
+                                        "to": {
+                                            "type": "string"
+                                        },
+                                        "previous_from": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "previous_to": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "bucket": {
+                                            "type": "string",
+                                            "enum": [
+                                                "day",
+                                                "week",
+                                                "month"
+                                            ]
+                                        },
+                                        "generated_at": {
+                                            "type": "string"
+                                        },
+                                        "kpis": {
+                                            "type": "object",
+                                            "properties": {
+                                                "registrations": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "value": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "previous": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "value",
+                                                        "previous"
+                                                    ]
+                                                },
+                                                "loans": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "value": {
+                                                            "type": "integer"
+                                                        },
+                                                        "previous": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "value",
+                                                        "previous"
+                                                    ]
+                                                },
+                                                "active_members": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "value": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "previous": {
+                                                            "type": "null"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "value",
+                                                        "previous"
+                                                    ]
+                                                },
+                                                "utilization": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "value": {
+                                                            "type": [
+                                                                "number",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "previous": {
+                                                            "type": "null"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "value",
+                                                        "previous"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "registrations",
+                                                "loans",
+                                                "active_members",
+                                                "utilization"
+                                            ]
+                                        },
+                                        "members": {
+                                            "type": "object",
+                                            "properties": {
+                                                "registrations_series": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "by_role": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "status": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "integer"
+                                                    }
+                                                },
+                                                "activity": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "last_30d": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "last_90d": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "inactive": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "last_30d",
+                                                        "last_90d",
+                                                        "inactive"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "registrations_series",
+                                                "by_role",
+                                                "status",
+                                                "activity"
+                                            ]
+                                        },
+                                        "loans": {
+                                            "type": "object",
+                                            "properties": {
+                                                "series": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "single": {
+                                                            "type": "array",
+                                                            "items": {}
+                                                        },
+                                                        "package": {
+                                                            "type": "array",
+                                                            "items": {}
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "single",
+                                                        "package"
+                                                    ]
+                                                },
+                                                "avg_duration_days": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "extension_rate": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "overdue_rate": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "top_games": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "shelf_warmers": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "most_reserved": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "by_location": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "series",
+                                                "avg_duration_days",
+                                                "extension_rate",
+                                                "overdue_rate",
+                                                "top_games",
+                                                "shelf_warmers",
+                                                "most_reserved",
+                                                "by_location"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "range",
+                                        "from",
+                                        "to",
+                                        "previous_from",
+                                        "previous_to",
+                                        "bucket",
+                                        "generated_at",
+                                        "kpis",
+                                        "members",
+                                        "loans"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/admin/tags": {
             "get": {
                 "operationId": "tags.index",

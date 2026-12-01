@@ -161,6 +161,26 @@
             </NuxtLink>
           </div>
 
+          <!-- ── Auswertung ────────────────────────────────────────── -->
+          <section class="nav-section">
+            <p class="nav-section__label">Auswertung</p>
+            <div class="nav-list">
+              <NuxtLink to="/admin/statistics" class="nav-row">
+                <span class="nav-row__icon"
+                  ><svg class="icon-svg" aria-hidden="true">
+                    <use href="/svg-icons/icons.svg#analytics" /></svg
+                ></span>
+                <span class="nav-row__label">
+                  {{ $t('admin.statistics.title') }}
+                  <small class="nav-row__hint">{{ $t('admin.statistics.tile_hint') }}</small>
+                </span>
+                <svg class="icon-svg nav-row__arrow" aria-hidden="true">
+                  <use href="/svg-icons/icons.svg#chevron_right" />
+                </svg>
+              </NuxtLink>
+            </div>
+          </section>
+
           <!-- ── Katalog ───────────────────────────────────────────── -->
           <section class="nav-section">
             <p class="nav-section__label">Katalog</p>
@@ -868,6 +888,13 @@ $hero-div: var(--divider);
     flex: 1;
     font-size: 0.875rem;
     font-weight: 500;
+  }
+
+  &__hint {
+    display: block;
+    margin-top: 0.1rem;
+    font-size: 0.72rem;
+    color: var(--secondary-text);
   }
 
   &__arrow {

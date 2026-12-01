@@ -204,8 +204,8 @@ class StatisticsTest extends TestCase
 
         $this->fetch('30d')
             ->assertJsonPath('loans.top_games', [
-                ['game_id' => $popular->id, 'title' => 'Popular', 'count' => 3],
-                ['game_id' => $other->id, 'title' => 'Other', 'count' => 1],
+                ['game_id' => $popular->id, 'title' => 'Popular', 'slug' => $popular->slug, 'count' => 3],
+                ['game_id' => $other->id, 'title' => 'Other', 'slug' => $other->slug, 'count' => 1],
             ]);
     }
 
@@ -228,9 +228,9 @@ class StatisticsTest extends TestCase
 
         $this->fetch()
             ->assertJsonPath('loans.shelf_warmers', [
-                ['game_id' => $never->id, 'title' => 'Never', 'last_loan_at' => null, 'added_at' => '2025-01-01'],
-                ['game_id' => $old->id, 'title' => 'Old', 'last_loan_at' => '2025-03-01', 'added_at' => '2026-06-17'],
-                ['game_id' => $recent->id, 'title' => 'Recent', 'last_loan_at' => '2026-06-01', 'added_at' => '2026-06-17'],
+                ['game_id' => $never->id, 'title' => 'Never', 'slug' => $never->slug, 'last_loan_at' => null, 'added_at' => '2025-01-01'],
+                ['game_id' => $old->id, 'title' => 'Old', 'slug' => $old->slug, 'last_loan_at' => '2025-03-01', 'added_at' => '2026-06-17'],
+                ['game_id' => $recent->id, 'title' => 'Recent', 'slug' => $recent->slug, 'last_loan_at' => '2026-06-01', 'added_at' => '2026-06-17'],
             ]);
     }
 
@@ -284,8 +284,8 @@ class StatisticsTest extends TestCase
         Reservation::factory()->create(['game_id' => $less->id]);
 
         $this->fetch()->assertJsonPath('loans.most_reserved', [
-            ['game_id' => $wanted->id, 'title' => 'Wanted', 'waiting' => 2],
-            ['game_id' => $less->id, 'title' => 'Less', 'waiting' => 1],
+            ['game_id' => $wanted->id, 'title' => 'Wanted', 'slug' => $wanted->slug, 'waiting' => 2],
+            ['game_id' => $less->id, 'title' => 'Less', 'slug' => $less->slug, 'waiting' => 1],
         ]);
     }
 

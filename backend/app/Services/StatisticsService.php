@@ -248,7 +248,7 @@ final class StatisticsService
         return $this->ratio($late, $total);
     }
 
-    /** @return list<array{game_id: int, title: string, count: int}> */
+    /** @return list<array{game_id: int, title: string, slug: string, count: int}> */
     private function topGames(CarbonImmutable $start, CarbonImmutable $end): array
     {
         return array_values($this->gameLoans()
@@ -256,14 +256,15 @@ final class StatisticsService
             ->join('games', 'games.id', '=', 'copies.game_id')
             ->where('loans.start_date', '>=', $start->toDateString())
             ->where('loans.start_date', '<', $end->toDateString())
-            ->groupBy('games.id', 'games.title')
+            ->groupBy('games.id', 'games.title', 'games.slug')
             ->orderByDesc('total')
             ->orderBy('games.title')
             ->limit(self::LIST_LIMIT)
-            ->get(['games.id', 'games.title', DB::raw('COUNT(*) as total')])
+            ->get(['games.id', 'games.title', 'games.slug', DB::raw('COUNT(*) as total')])
             ->map(fn (object $row): array => [
                 'game_id' => $this->int($row, 'id'),
                 'title' => $this->string($row, 'title'),
+                'slug' => $this->string($row, 'slug'),
                 'count' => $this->int($row, 'total'),
             ])
             ->all());
@@ -274,7 +275,7 @@ final class StatisticsService
      * back. Never-borrowed games come first, oldest additions first. This
      * looks at all time, independent of the selected range.
      *
-     * @return list<array{game_id: int, title: string, last_loan_at: string|null, added_at: string|null}>
+     * @return list<array{game_id: int, title: string, slug: string, last_loan_at: string|null, added_at: string|null}>
      */
     private function shelfWarmers(): array
     {
@@ -294,29 +295,31 @@ final class StatisticsService
             ->orderBy('games.created_at')
             ->orderBy('games.id')
             ->limit(self::LIST_LIMIT)
-            ->get(['games.id', 'games.title', 'games.created_at', 'last_loan_at'])
+            ->get(['games.id', 'games.title', 'games.slug', 'games.created_at', 'last_loan_at'])
             ->map(fn (object $row): array => [
                 'game_id' => $this->int($row, 'id'),
                 'title' => $this->string($row, 'title'),
+                'slug' => $this->string($row, 'slug'),
                 'last_loan_at' => $this->dateOrNull($row, 'last_loan_at'),
                 'added_at' => $this->dateOrNull($row, 'created_at'),
             ])
             ->all());
     }
 
-    /** @return list<array{game_id: int, title: string, waiting: int}> */
+    /** @return list<array{game_id: int, title: string, slug: string, waiting: int}> */
     private function mostReserved(): array
     {
         return array_values(DB::table('reservations')
             ->join('games', 'games.id', '=', 'reservations.game_id')
-            ->groupBy('games.id', 'games.title')
+            ->groupBy('games.id', 'games.title', 'games.slug')
             ->orderByDesc('waiting')
             ->orderBy('games.title')
             ->limit(self::LIST_LIMIT)
-            ->get(['games.id', 'games.title', DB::raw('COUNT(*) as waiting')])
+            ->get(['games.id', 'games.title', 'games.slug', DB::raw('COUNT(*) as waiting')])
             ->map(fn (object $row): array => [
                 'game_id' => $this->int($row, 'id'),
                 'title' => $this->string($row, 'title'),
+                'slug' => $this->string($row, 'slug'),
                 'waiting' => $this->int($row, 'waiting'),
             ])
             ->all());

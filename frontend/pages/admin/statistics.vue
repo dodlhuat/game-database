@@ -1,0 +1,1582 @@
+<template>
+  <div class="admin-page stats-page">
+    <!-- ── Hero ───────────────────────────────────────────────────── -->
+    <section class="page-hero">
+      <div class="page-hero__backdrop" aria-hidden="true">
+        <div class="page-hero__glow" />
+        <div class="page-hero__dots" />
+      </div>
+      <div class="page-hero__body">
+        <AdminBreadcrumb :label="$t('admin.breadcrumb.statistics')" />
+        <h1 class="page-hero__title">{{ $t('admin.statistics.title') }}</h1>
+        <p v-if="stats" class="page-hero__period">
+          <span class="page-hero__range">{{ formatPeriod(stats.from, stats.to) }}</span>
+          <span class="page-hero__compare">{{ compareText }}</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- ── Range switch (sticks below the nav) ────────────────────── -->
+    <div class="range-bar">
+      <div
+        class="range-switch"
+        role="radiogroup"
+        :aria-label="$t('admin.statistics.range_label')"
+        :style="{ '--active': rangeIndex }"
+        @keydown="onRangeKey"
+      >
+        <span class="range-switch__thumb" aria-hidden="true" />
+        <button
+          v-for="r in RANGES"
+          :key="r"
+          type="button"
+          role="radio"
+          class="range-switch__option"
+          :class="{ 'is-active': r === range }"
+          :aria-checked="r === range"
+          :tabindex="r === range ? 0 : -1"
+          @click="selectRange(r)"
+        >
+          {{ $t(`admin.statistics.ranges.${r}`) }}
+        </button>
+      </div>
+    </div>
+
+    <div class="admin-content">
+      <div class="admin-content__inner stats-grid">
+        <!-- First load -->
+        <div v-if="!stats && loading" class="stats-skeleton" aria-busy="true">
+          <div class="skeleton stats-skeleton__lead" />
+          <div class="stats-skeleton__row">
+            <div v-for="n in 3" :key="n" class="skeleton stats-skeleton__kpi" />
+          </div>
+          <div class="skeleton stats-skeleton__chart" />
+        </div>
+
+        <!-- First load failed -->
+        <div v-else-if="!stats" class="stats-error">
+          <p>{{ $t('admin.errors.load') }}</p>
+          <UiButton variant="secondary" @click="load(range)">
+            {{ $t('admin.statistics.retry') }}
+          </UiButton>
+        </div>
+
+        <template v-else>
+          <div class="stats-body" :class="{ 'is-refreshing': loading }" :aria-busy="loading">
+            <!-- ── Lead: loans with sparkline ──────────────────────── -->
+            <article class="lead reveal" style="--i: 0">
+              <svg
+                class="lead__spark"
+                viewBox="0 0 300 90"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id="lead-spark-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="var(--accent-color)" stop-opacity="0.32" />
+                    <stop offset="100%" stop-color="var(--accent-color)" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <path :key="`a-${range}`" class="lead__spark-area" :d="spark.area" />
+                <path :key="`l-${range}`" class="lead__spark-line" :d="spark.line" pathLength="1" />
+              </svg>
+
+              <p class="lead__label">{{ $t('admin.statistics.kpi.loans') }}</p>
+              <div class="lead__figure">
+                <Transition name="tick" mode="out-in">
+                  <span :key="stats.kpis.loans.value ?? 0" class="lead__value">
+                    {{ formatCount(stats.kpis.loans.value ?? 0) }}
+                  </span>
+                </Transition>
+                <DeltaChip :kpi="stats.kpis.loans" />
+              </div>
+              <p class="lead__hint">{{ $t('admin.statistics.kpi.loans_hint') }}</p>
+            </article>
+
+            <!-- ── Secondary KPIs ─────────────────────────────────── -->
+            <div class="kpis reveal" style="--i: 1">
+              <article class="kpi">
+                <p class="kpi__label">{{ $t('admin.statistics.kpi.registrations') }}</p>
+                <Transition name="tick" mode="out-in">
+                  <p :key="stats.kpis.registrations.value ?? 0" class="kpi__value">
+                    {{ formatCount(stats.kpis.registrations.value ?? 0) }}
+                  </p>
+                </Transition>
+                <DeltaChip :kpi="stats.kpis.registrations" />
+              </article>
+
+              <article class="kpi">
+                <p class="kpi__label">{{ $t('admin.statistics.kpi.active_members') }}</p>
+                <Transition name="tick" mode="out-in">
+                  <p :key="stats.kpis.active_members.value ?? 0" class="kpi__value">
+                    {{ formatCount(stats.kpis.active_members.value ?? 0) }}
+                  </p>
+                </Transition>
+                <p class="kpi__hint">{{ $t('admin.statistics.kpi.active_members_hint') }}</p>
+              </article>
+
+              <article class="kpi">
+                <p class="kpi__label">{{ $t('admin.statistics.kpi.utilization') }}</p>
+                <p class="kpi__value">{{ formatPercent(stats.kpis.utilization.value) }}</p>
+                <div
+                  class="meter"
+                  role="meter"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  :aria-valuenow="Math.round((stats.kpis.utilization.value ?? 0) * 100)"
+                  :aria-label="$t('admin.statistics.kpi.utilization')"
+                >
+                  <span
+                    class="meter__fill"
+                    :style="{ transform: `scaleX(${stats.kpis.utilization.value ?? 0})` }"
+                  />
+                </div>
+                <p class="kpi__hint">{{ $t('admin.statistics.kpi.utilization_hint') }}</p>
+              </article>
+            </div>
+
+            <!-- ── Mitglieder ─────────────────────────────────────── -->
+            <section class="block reveal" style="--i: 2" aria-labelledby="stats-members">
+              <header class="block__head">
+                <span class="block__index" aria-hidden="true">01</span>
+                <h2 id="stats-members" class="block__title">
+                  {{ $t('admin.statistics.members.title') }}
+                </h2>
+              </header>
+
+              <div class="panel panel--chart">
+                <h3 class="panel__title">{{ registrationsChartLabel }}</h3>
+                <UiChart
+                  class="chart-registrations"
+                  type="area"
+                  :series="registrationsSeries"
+                  :label="registrationsChartLabel"
+                  :height="200"
+                  :show-legend="false"
+                  :y-min="0"
+                />
+              </div>
+
+              <div class="pair">
+                <div class="panel">
+                  <h3 class="panel__title">{{ $t('admin.statistics.members.roles') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.members.roles_hint') }}</p>
+                  <StackBar :segments="roleSegments" />
+                </div>
+
+                <div class="panel">
+                  <h3 class="panel__title">{{ $t('admin.statistics.members.activity') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.members.activity_hint') }}</p>
+                  <StackBar :segments="activitySegments" />
+                  <div v-if="pendingCount || suspendedCount" class="status-links">
+                    <NuxtLink
+                      v-if="pendingCount"
+                      to="/admin/users?status=PENDING"
+                      class="status-link status-link--amber"
+                    >
+                      {{ $t('admin.statistics.members.pending', pendingCount) }}
+                    </NuxtLink>
+                    <NuxtLink
+                      v-if="suspendedCount"
+                      to="/admin/users?status=SUSPENDED"
+                      class="status-link"
+                    >
+                      {{ $t('admin.statistics.members.suspended', { n: suspendedCount }) }}
+                    </NuxtLink>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ── Verleih ────────────────────────────────────────── -->
+            <section class="block reveal" style="--i: 3" aria-labelledby="stats-loans">
+              <header class="block__head">
+                <span class="block__index" aria-hidden="true">02</span>
+                <h2 id="stats-loans" class="block__title">
+                  {{ $t('admin.statistics.loans.title') }}
+                </h2>
+              </header>
+
+              <div class="panel panel--chart">
+                <h3 class="panel__title">{{ loansChartLabel }}</h3>
+                <UiChart
+                  class="chart-loans"
+                  type="column"
+                  stacked
+                  :series="loanSeries"
+                  :label="loansChartLabel"
+                  :height="220"
+                  :y-min="0"
+                />
+              </div>
+
+              <dl class="figures">
+                <div class="figures__item">
+                  <dt>{{ $t('admin.statistics.loans.avg_duration') }}</dt>
+                  <dd>
+                    {{ formatDecimal(stats.loans.avg_duration_days) }}
+                    <small v-if="stats.loans.avg_duration_days !== null">{{
+                      $t('admin.statistics.loans.days')
+                    }}</small>
+                  </dd>
+                </div>
+                <div class="figures__item">
+                  <dt>{{ $t('admin.statistics.loans.extension_rate') }}</dt>
+                  <dd>{{ formatPercent(stats.loans.extension_rate) }}</dd>
+                </div>
+                <div
+                  class="figures__item"
+                  :class="{ 'figures__item--warn': (stats.loans.overdue_rate ?? 0) >= 0.15 }"
+                >
+                  <dt>{{ $t('admin.statistics.loans.overdue_rate') }}</dt>
+                  <dd>{{ formatPercent(stats.loans.overdue_rate) }}</dd>
+                </div>
+              </dl>
+              <p class="figures__note">{{ $t('admin.statistics.loans.rates_hint') }}</p>
+
+              <!-- Top vs. Ladenhüter: side by side on wide screens, a toggle on phones -->
+              <div class="duel">
+                <div class="duel__toggle" role="tablist">
+                  <button
+                    v-for="side in ['top', 'shelf'] as const"
+                    :id="`duel-tab-${side}`"
+                    :key="side"
+                    type="button"
+                    role="tab"
+                    class="duel__tab"
+                    :class="{ 'is-active': duelSide === side }"
+                    :aria-selected="duelSide === side"
+                    :aria-controls="`duel-${side}`"
+                    @click="duelSide = side"
+                  >
+                    {{ $t(`admin.statistics.loans.${side}`) }}
+                  </button>
+                </div>
+
+                <div
+                  id="duel-top"
+                  class="panel duel__side duel__side--top"
+                  :class="{ 'is-shown': duelSide === 'top' }"
+                  role="tabpanel"
+                  aria-labelledby="duel-tab-top"
+                >
+                  <h3 class="panel__title">{{ $t('admin.statistics.loans.top') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.loans.top_hint') }}</p>
+                  <ol v-if="stats.loans.top_games.length" class="rank">
+                    <li
+                      v-for="(game, i) in stats.loans.top_games"
+                      :key="game.game_id"
+                      class="rank__item"
+                    >
+                      <span class="rank__pos">{{ i + 1 }}</span>
+                      <div class="rank__main">
+                        <NuxtLink :to="`/games/${game.slug}`" class="rank__title">{{
+                          game.title
+                        }}</NuxtLink>
+                        <span class="rank__bar" aria-hidden="true">
+                          <span
+                            class="rank__bar-fill"
+                            :style="{ transform: `scaleX(${game.count / topMax})` }"
+                          />
+                        </span>
+                      </div>
+                      <span class="rank__value">{{
+                        $t('admin.statistics.loans.count', game.count)
+                      }}</span>
+                    </li>
+                  </ol>
+                  <p v-else class="panel__empty">{{ $t('admin.statistics.loans.empty') }}</p>
+                </div>
+
+                <div
+                  id="duel-shelf"
+                  class="panel duel__side duel__side--shelf"
+                  :class="{ 'is-shown': duelSide === 'shelf' }"
+                  role="tabpanel"
+                  aria-labelledby="duel-tab-shelf"
+                >
+                  <h3 class="panel__title">{{ $t('admin.statistics.loans.shelf') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.loans.shelf_hint') }}</p>
+                  <ol v-if="stats.loans.shelf_warmers.length" class="dust">
+                    <li
+                      v-for="game in stats.loans.shelf_warmers"
+                      :key="game.game_id"
+                      class="dust__item"
+                    >
+                      <span
+                        class="dust__mark"
+                        :class="{ 'dust__mark--never': !game.last_loan_at }"
+                        aria-hidden="true"
+                      />
+                      <div class="dust__main">
+                        <NuxtLink :to="`/games/${game.slug}`" class="dust__title">{{
+                          game.title
+                        }}</NuxtLink>
+                        <span class="dust__meta">{{ shelfMeta(game) }}</span>
+                      </div>
+                    </li>
+                  </ol>
+                  <p v-else class="panel__empty">{{ $t('admin.statistics.loans.empty') }}</p>
+                </div>
+              </div>
+
+              <div class="pair">
+                <div class="panel">
+                  <h3 class="panel__title">{{ $t('admin.statistics.loans.reserved') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.loans.reserved_hint') }}</p>
+                  <ul v-if="stats.loans.most_reserved.length" class="queue">
+                    <li
+                      v-for="game in stats.loans.most_reserved"
+                      :key="game.game_id"
+                      class="queue__item"
+                    >
+                      <NuxtLink :to="`/games/${game.slug}`" class="queue__title">{{
+                        game.title
+                      }}</NuxtLink>
+                      <span class="queue__dots" aria-hidden="true">
+                        <span v-for="n in Math.min(game.waiting, 6)" :key="n" class="queue__dot" />
+                      </span>
+                      <span class="queue__value">{{
+                        $t('admin.statistics.loans.waiting', game.waiting)
+                      }}</span>
+                    </li>
+                  </ul>
+                  <p v-else class="panel__empty">
+                    {{ $t('admin.statistics.loans.reserved_empty') }}
+                  </p>
+                </div>
+
+                <div class="panel">
+                  <h3 class="panel__title">{{ $t('admin.statistics.loans.by_location') }}</h3>
+                  <p class="panel__hint">{{ $t('admin.statistics.loans.by_location_hint') }}</p>
+                  <UiChart
+                    v-if="stats.loans.by_location.length"
+                    class="chart-locations"
+                    type="bar"
+                    :series="locationSeries"
+                    :label="$t('admin.statistics.loans.by_location')"
+                    :height="Math.max(120, stats.loans.by_location.length * 44)"
+                    :show-legend="false"
+                    :show-grid="false"
+                  />
+                  <p v-else class="panel__empty">{{ $t('admin.statistics.loans.empty') }}</p>
+                </div>
+              </div>
+            </section>
+
+            <p class="stats-footnote">
+              {{ $t('admin.statistics.generated', { time: generatedTime }) }}
+            </p>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted, h, type FunctionalComponent } from 'vue'
+import type { AdminStatistics, StatisticsKpi, StatisticsRange } from '~/composables/useAdmin'
+
+definePageMeta({ middleware: ['auth', 'admin'] })
+
+const RANGES: StatisticsRange[] = ['30d', '90d', '365d', 'all']
+const NEW_GAME_DAYS = 60
+
+const { fetchStatistics } = useAdmin()
+const { t } = useI18n()
+const { notify } = useDialogs()
+const route = useRoute()
+const router = useRouter()
+
+const initialRange = RANGES.find((r) => r === route.query.range) ?? '90d'
+const range = ref<StatisticsRange>(initialRange)
+const stats = ref<AdminStatistics | null>(null)
+const loading = ref(true)
+const duelSide = ref<'top' | 'shelf'>('top')
+const rangeIndex = computed(() => RANGES.indexOf(range.value))
+
+// Only the newest request may write its result; a slower, older one is dropped.
+let requestId = 0
+
+async function load(next: StatisticsRange) {
+  const id = ++requestId
+  loading.value = true
+  try {
+    const result = await fetchStatistics(next)
+    if (id !== requestId) return
+    stats.value = result
+  } catch (err: unknown) {
+    if (id !== requestId) return
+    notify((err as { message?: string }).message ?? t('admin.errors.load'), 'error')
+    // Keep showing what matches the data on screen.
+    if (stats.value) range.value = stats.value.range
+  } finally {
+    if (id === requestId) loading.value = false
+  }
+}
+
+function selectRange(next: StatisticsRange) {
+  if (next === range.value) return
+  range.value = next
+  router.replace({ query: { ...route.query, range: next } })
+  load(next)
+}
+
+function onRangeKey(event: KeyboardEvent) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
+  if (!step) return
+  event.preventDefault()
+  const next = RANGES[(rangeIndex.value + step + RANGES.length) % RANGES.length]!
+  selectRange(next)
+  const group = event.currentTarget as HTMLElement
+  requestAnimationFrame(() => group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus())
+}
+
+onMounted(() => load(range.value))
+
+// ── Derived ────────────────────────────────────────────────────────
+
+const compareText = computed(() => {
+  const s = stats.value
+  if (!s) return ''
+  return s.previous_from && s.previous_to
+    ? t('admin.statistics.compared_with', { period: formatPeriod(s.previous_from, s.previous_to) })
+    : t('admin.statistics.since_start')
+})
+
+const bucketWord = computed(() => t(`admin.statistics.buckets.${stats.value?.bucket ?? 'week'}`))
+const registrationsChartLabel = computed(() =>
+  t('admin.statistics.members.registrations_chart', { bucket: bucketWord.value })
+)
+const loansChartLabel = computed(() =>
+  t('admin.statistics.loans.chart', { bucket: bucketWord.value })
+)
+
+const spark = computed(() => {
+  const s = stats.value
+  if (!s) return { line: '', area: '' }
+  return sparklinePaths(sumSeries(s.loans.series.single, s.loans.series.package), 300, 90)
+})
+
+const registrationsSeries = computed(() => {
+  const s = stats.value
+  if (!s) return []
+  return [
+    {
+      name: t('admin.statistics.kpi.registrations'),
+      data: chartPoints(s.members.registrations_series, s.bucket),
+    },
+  ]
+})
+
+const loanSeries = computed(() => {
+  const s = stats.value
+  if (!s) return []
+  return [
+    {
+      name: t('admin.statistics.loans.single'),
+      data: chartPoints(s.loans.series.single, s.bucket),
+    },
+    {
+      name: t('admin.statistics.loans.package'),
+      data: chartPoints(s.loans.series.package, s.bucket),
+    },
+  ]
+})
+
+const locationSeries = computed(() => [
+  {
+    name: t('admin.statistics.kpi.loans'),
+    data: (stats.value?.loans.by_location ?? []).map((l) => ({
+      label: l.location ?? t('admin.statistics.loans.no_location'),
+      value: l.count,
+    })),
+  },
+])
+
+const roleSegments = computed(() => {
+  const roles = stats.value?.members.by_role
+  if (!roles) return []
+  return [
+    { key: 'member', label: t('admin.users.role_label_member'), value: roles.MEMBER },
+    { key: 'supporter', label: t('admin.users.role_label_supporter'), value: roles.SUPPORTER },
+    { key: 'user', label: t('admin.users.role_label_user'), value: roles.USER },
+  ]
+})
+
+const activitySegments = computed(() => {
+  const a = stats.value?.members.activity
+  if (!a) return []
+  return [
+    { key: 'recent', label: t('admin.statistics.members.activity_30'), value: a.last_30d },
+    {
+      key: 'mid',
+      label: t('admin.statistics.members.activity_90'),
+      value: a.last_90d - a.last_30d,
+    },
+    { key: 'idle', label: t('admin.statistics.members.activity_inactive'), value: a.inactive },
+  ]
+})
+
+const pendingCount = computed(() => stats.value?.members.status.PENDING ?? 0)
+const suspendedCount = computed(() => stats.value?.members.status.SUSPENDED ?? 0)
+const topMax = computed(() =>
+  Math.max(1, ...(stats.value?.loans.top_games.map((g) => g.count) ?? []))
+)
+
+const generatedTime = computed(() =>
+  stats.value
+    ? new Date(stats.value.generated_at).toLocaleTimeString('de-AT', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : ''
+)
+
+/**
+ * "zuletzt vor 3 Monaten" or "noch nie verliehen"; recently added games
+ * are no real shelf warmers yet, so the line says when they arrived.
+ */
+function shelfMeta(game: AdminStatistics['loans']['shelf_warmers'][number]): string {
+  const parts = [
+    game.last_loan_at
+      ? t('admin.statistics.loans.last', { since: formatSince(game.last_loan_at) })
+      : t('admin.statistics.loans.never'),
+  ]
+  if (game.added_at && daysAgo(game.added_at) < NEW_GAME_DAYS) {
+    parts.push(t('admin.statistics.loans.new_game', { since: formatSince(game.added_at) }))
+  }
+  return parts.join(' · ')
+}
+
+// ── Small presentational pieces ───────────────────────────────────
+
+/** "+7 · vorher 35", tinted by direction; nothing without a comparison. */
+const DeltaChip: FunctionalComponent<{ kpi: StatisticsKpi }> = ({ kpi }) => {
+  const delta = kpiDelta(kpi)
+  if (!delta) return h('p', { class: 'delta delta--none' }, t('admin.statistics.kpi.today'))
+  return h('p', { class: ['delta', `delta--${delta.direction}`] }, [
+    h('span', { class: 'delta__diff' }, formatDiff(delta.diff)),
+    h(
+      'span',
+      { class: 'delta__prev' },
+      t('admin.statistics.kpi.previous', { n: formatCount(kpi.previous ?? 0) })
+    ),
+  ])
+}
+DeltaChip.props = ['kpi']
+
+interface Segment {
+  key: string
+  label: string
+  value: number
+}
+
+/** One bar split into proportional segments, with a legend underneath. */
+const StackBar: FunctionalComponent<{ segments: Segment[] }> = ({ segments }) => {
+  const widths = shares(segments.map((s) => s.value))
+  return h('div', { class: 'stack' }, [
+    h(
+      'div',
+      { class: 'stack__bar', 'aria-hidden': 'true' },
+      segments.map((s, i) =>
+        h('span', {
+          key: s.key,
+          class: ['stack__seg', `stack__seg--${s.key}`],
+          style: { flexBasis: `${widths[i]}%` },
+        })
+      )
+    ),
+    h(
+      'ul',
+      { class: 'stack__legend' },
+      segments.map((s) =>
+        h('li', { key: s.key, class: 'stack__entry' }, [
+          h('span', { class: ['stack__swatch', `stack__seg--${s.key}`], 'aria-hidden': 'true' }),
+          h('span', { class: 'stack__label' }, s.label),
+          h('strong', { class: 'stack__value' }, formatCount(s.value)),
+        ])
+      )
+    ),
+  ])
+}
+StackBar.props = ['segments']
+</script>
+
+<style lang="scss" scoped>
+$nav-height: 64px;
+$hero-muted: color-mix(in srgb, var(--secondary-text) 80%, transparent);
+$accent: var(--accent-color);
+$accent-soft: color-mix(in srgb, var(--accent-color) 14%, transparent);
+$radius: 18px;
+$ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+.admin-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+}
+
+// ─── Hero (shared admin look) ──────────────────────────────────────
+.page-hero {
+  position: relative;
+  background: var(--background);
+  padding: calc(#{$nav-height} + 1.5rem) 1.25rem 1.25rem;
+  overflow: hidden;
+
+  &__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  &__glow {
+    position: absolute;
+    width: 420px;
+    height: 420px;
+    top: -140px;
+    right: -80px;
+    border-radius: 50%;
+    filter: blur(90px);
+    background: color-mix(in srgb, var(--accent-color) 18%, transparent);
+  }
+
+  &__dots {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--primary-text) 6%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 22px 22px;
+    mask-image: radial-gradient(ellipse 80% 100% at 70% 50%, black 20%, transparent 100%);
+  }
+
+  &__body {
+    position: relative;
+    z-index: 1;
+    max-width: 600px;
+    margin: 0 auto;
+
+    @media (min-width: $bp-lg) {
+      max-width: 1040px;
+    }
+  }
+
+  &__title {
+    font-size: clamp(1.75rem, 6vw, 2.6rem);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    color: var(--primary-text);
+    margin: 0 0 0.5rem;
+  }
+
+  &__period {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.6rem;
+    margin: 0;
+    font-size: 0.8rem;
+  }
+
+  &__range {
+    color: var(--primary-text);
+    font-weight: 600;
+  }
+
+  &__compare {
+    color: $hero-muted;
+  }
+}
+
+// ─── Range switch ──────────────────────────────────────────────────
+.range-bar {
+  position: sticky;
+  top: $nav-height;
+  z-index: 20;
+  padding: 0.6rem 1.25rem;
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
+}
+
+.range-switch {
+  --count: 4;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--count), 1fr);
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--secondary-background);
+  border: 1px solid var(--divider);
+
+  @media (min-width: $bp-lg) {
+    max-width: 1040px;
+
+    // On wide screens the switch hugs the right edge instead of spanning.
+    width: 100%;
+    grid-template-columns: repeat(var(--count), 6.5rem);
+    justify-content: end;
+    background: none;
+    border-color: transparent;
+  }
+
+  &__thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / var(--count));
+    border-radius: 999px;
+    background: $accent;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--accent-color) 35%, transparent);
+    transform: translateX(calc(var(--active) * 100%));
+    transition: transform 0.38s $ease-out;
+
+    @media (min-width: $bp-lg) {
+      left: auto;
+      right: 4px;
+      width: 6.5rem;
+      transform: translateX(calc((var(--active) - var(--count) + 1) * 100%));
+    }
+  }
+
+  &__option {
+    position: relative;
+    z-index: 1;
+    padding: 0.5rem 0.25rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--secondary-text);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.25s;
+
+    &:hover {
+      color: var(--primary-text);
+    }
+
+    &.is-active {
+      color: var(--accent-color-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $accent;
+      outline-offset: 2px;
+    }
+  }
+}
+
+// ─── Content frame ─────────────────────────────────────────────────
+.admin-content {
+  flex: 1;
+  padding: 1.25rem 1.25rem 4rem;
+
+  &__inner {
+    max-width: 600px;
+    margin: 0 auto;
+
+    @media (min-width: $bp-lg) {
+      max-width: 1040px;
+    }
+  }
+}
+
+.stats-body {
+  display: grid;
+  gap: 1rem;
+  transition: opacity 0.25s ease;
+
+  &.is-refreshing {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  @media (min-width: $bp-lg) {
+    grid-template-columns: 1.35fr 1fr;
+    gap: 1.25rem;
+    align-items: stretch;
+  }
+}
+
+// Staggered rise on first render only; later range switches keep the DOM.
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.reveal {
+  animation: rise 0.6s $ease-out both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+
+// ─── Lead KPI ──────────────────────────────────────────────────────
+.lead {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 210px;
+  padding: 1.4rem 1.4rem 1.2rem;
+  border-radius: $radius;
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      color-mix(in srgb, var(--accent-color) 12%, transparent),
+      transparent 60%
+    ),
+    var(--secondary-background);
+  border: 1px solid color-mix(in srgb, var(--accent-color) 22%, var(--divider));
+
+  &__spark {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 58%;
+    z-index: -1;
+  }
+
+  &__spark-area {
+    fill: url(#lead-spark-fill);
+    animation: bx-spark-fade 1s ease 0.25s both;
+  }
+
+  &__spark-line {
+    fill: none;
+    stroke: $accent;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: spark-draw 1.2s $ease-out 0.15s forwards;
+  }
+
+  &__label {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: $accent;
+  }
+
+  &__figure {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.9rem;
+    margin: 0.35rem 0 0.25rem;
+  }
+
+  &__value {
+    display: inline-block;
+    font-size: clamp(3.4rem, 15vw, 5rem);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.06em;
+    color: var(--primary-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__hint {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--secondary-text);
+  }
+
+  @media (min-width: $bp-lg) {
+    grid-row: span 1;
+    min-height: 100%;
+  }
+}
+
+@keyframes spark-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bx-spark-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+// ─── Delta chip (rendered by DeltaChip) ────────────────────────────
+:deep(.delta) {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--secondary-text);
+}
+
+:deep(.delta__diff) {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--secondary-text) 12%, transparent);
+  color: var(--primary-text);
+}
+
+:deep(.delta--up .delta__diff) {
+  background: var(--success-muted);
+  color: var(--success-text);
+}
+
+:deep(.delta--down .delta__diff) {
+  background: var(--error-muted);
+  color: var(--error-text);
+}
+
+:deep(.delta--none) {
+  font-style: italic;
+}
+
+// ─── Secondary KPIs ────────────────────────────────────────────────
+.kpis {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(11rem, 1fr);
+  gap: 0.75rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  // Let the strip bleed to the screen edge on phones.
+  margin: 0 -1.25rem;
+  padding: 0 1.25rem 0.25rem;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (min-width: $bp-sm) {
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  @media (min-width: $bp-lg) {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+  }
+}
+
+.kpi {
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 1rem 1.1rem;
+  border-radius: 14px;
+  background: var(--secondary-background);
+  border: 1px solid var(--divider);
+
+  @media (min-width: $bp-lg) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    column-gap: 1rem;
+
+    .kpi__label,
+    .kpi__hint,
+    .meter {
+      grid-column: 1 / -1;
+    }
+  }
+
+  &__label {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--secondary-text);
+  }
+
+  &__value {
+    margin: 0;
+    font-size: 1.9rem;
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    color: var(--primary-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__hint {
+    margin: 0;
+    font-size: 0.7rem;
+    color: var(--secondary-text);
+  }
+}
+
+.meter {
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--secondary-text) 15%, transparent);
+
+  &__fill {
+    display: block;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent-color) 60%, transparent),
+      $accent
+    );
+    transform-origin: left center;
+    transition: transform 0.8s $ease-out;
+  }
+}
+
+// ─── Number tick on range switch ───────────────────────────────────
+.tick-enter-active,
+.tick-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.tick-enter-from {
+  opacity: 0;
+  transform: translateY(0.25em);
+}
+
+.tick-leave-to {
+  opacity: 0;
+  transform: translateY(-0.25em);
+}
+
+// ─── Blocks ────────────────────────────────────────────────────────
+.block {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+
+  @media (min-width: $bp-lg) {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem;
+    margin-top: 2rem;
+
+    > .block__head,
+    > .panel--chart,
+    > .figures,
+    > .figures__note,
+    > .duel {
+      grid-column: 1 / -1;
+    }
+
+    > .pair {
+      display: contents;
+    }
+  }
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--divider);
+  }
+
+  &__index {
+    font-size: 0.72rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: $accent;
+    letter-spacing: 0.08em;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--primary-text);
+  }
+}
+
+.pair {
+  display: grid;
+  gap: 0.75rem;
+
+  @media (min-width: $bp-sm) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.panel {
+  min-width: 0;
+  padding: 1.1rem 1.1rem 1rem;
+  border-radius: $radius;
+  background: var(--secondary-background);
+  border: 1px solid var(--divider);
+
+  &__title {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--primary-text);
+  }
+
+  &__hint {
+    margin: 0.15rem 0 0.9rem;
+    font-size: 0.72rem;
+    color: var(--secondary-text);
+  }
+
+  &--chart .panel__title {
+    margin-bottom: 0.75rem;
+  }
+
+  &__empty {
+    margin: 0.5rem 0 0;
+    font-size: 0.8rem;
+    color: var(--secondary-text);
+  }
+}
+
+// Series colours: amber for the main series, a quieter tone beside it.
+.chart-registrations,
+.chart-locations {
+  --chart-color-1: var(--accent-color);
+}
+
+.chart-loans {
+  --chart-color-1: var(--accent-color);
+  --chart-color-2: color-mix(in srgb, var(--accent-color) 35%, var(--secondary-text));
+}
+
+// ─── Stacked share bar (rendered by StackBar) ──────────────────────
+:deep(.stack__bar) {
+  display: flex;
+  gap: 3px;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--secondary-text) 10%, transparent);
+}
+
+:deep(.stack__seg) {
+  min-width: 0;
+  flex-grow: 0;
+  flex-shrink: 0;
+  transition: flex-basis 0.7s $ease-out;
+}
+
+:deep(.stack__seg--member),
+:deep(.stack__seg--recent) {
+  background: var(--accent-color);
+}
+
+:deep(.stack__seg--supporter),
+:deep(.stack__seg--mid) {
+  background: color-mix(in srgb, var(--accent-color) 50%, var(--secondary-background));
+}
+
+:deep(.stack__seg--user),
+:deep(.stack__seg--idle) {
+  background: color-mix(in srgb, var(--secondary-text) 35%, transparent);
+}
+
+:deep(.stack__legend) {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+:deep(.stack__entry) {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.8rem;
+}
+
+:deep(.stack__swatch) {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+:deep(.stack__label) {
+  color: var(--secondary-text);
+}
+
+:deep(.stack__value) {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary-text);
+}
+
+.status-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+}
+
+// Scoped selector with the element name to beat the global amber link rule.
+a.status-link {
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--secondary-text);
+  border: 1px solid var(--divider);
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    color: var(--primary-text);
+    border-color: var(--secondary-text);
+  }
+
+  &--amber {
+    color: $accent;
+    border-color: color-mix(in srgb, var(--accent-color) 40%, transparent);
+    background: $accent-soft;
+  }
+}
+
+// ─── Key figures ───────────────────────────────────────────────────
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  border-top: 1px solid var(--divider);
+  border-bottom: 1px solid var(--divider);
+
+  &__item {
+    padding: 0.9rem 0.25rem;
+    text-align: center;
+
+    & + & {
+      border-left: 1px solid var(--divider);
+    }
+
+    dt {
+      font-size: 0.7rem;
+      color: var(--secondary-text);
+    }
+
+    dd {
+      margin: 0 0 0.2rem;
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      color: var(--primary-text);
+
+      small {
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        color: var(--secondary-text);
+      }
+    }
+
+    display: flex;
+    flex-direction: column-reverse;
+
+    &--warn dd {
+      color: var(--error-text);
+    }
+  }
+
+  &__note {
+    margin: -0.35rem 0 0;
+    font-size: 0.68rem;
+    color: var(--secondary-text);
+    text-align: center;
+  }
+}
+
+// ─── Top vs. Ladenhüter ────────────────────────────────────────────
+.duel {
+  display: grid;
+  gap: 0.75rem;
+
+  &__toggle {
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  &__tab {
+    flex: 1;
+    padding: 0.55rem;
+    border-radius: 12px;
+    border: 1px solid var(--divider);
+    background: none;
+    color: var(--secondary-text);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background 0.2s,
+      color 0.2s,
+      border-color 0.2s;
+
+    &.is-active {
+      color: var(--primary-text);
+      background: var(--secondary-background);
+      border-color: color-mix(in srgb, var(--accent-color) 45%, var(--divider));
+    }
+
+    &:focus-visible {
+      outline: 2px solid $accent;
+      outline-offset: 2px;
+    }
+  }
+
+  &__side {
+    display: none;
+
+    &.is-shown {
+      display: block;
+      animation: rise 0.35s $ease-out both;
+    }
+  }
+
+  // Wide screens: both sides at once, the shelf warmers set back a little.
+  @media (min-width: $bp-md) {
+    grid-template-columns: 1.1fr 1fr;
+    align-items: start;
+
+    &__toggle {
+      display: none;
+    }
+
+    &__side,
+    &__side.is-shown {
+      display: block;
+      animation: none;
+    }
+
+    &__side--shelf {
+      margin-top: 2.25rem;
+      background: transparent;
+      border-style: dashed;
+    }
+  }
+}
+
+.rank,
+.dust,
+.queue {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rank__item {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0;
+
+  & + & {
+    border-top: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
+  }
+
+  &:first-child .rank__pos {
+    color: $accent;
+    font-size: 1.35rem;
+  }
+}
+
+.rank__pos {
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--secondary-text) 70%, transparent);
+  text-align: right;
+}
+
+.rank__main {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+a.rank__title,
+a.dust__title,
+a.queue__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--primary-text);
+  text-decoration: none;
+
+  &:hover {
+    color: $accent;
+  }
+}
+
+.rank__bar {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--secondary-text) 10%, transparent);
+  overflow: hidden;
+}
+
+.rank__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: $accent;
+  transform-origin: left center;
+  transition: transform 0.7s $ease-out;
+}
+
+.rank__value,
+.queue__value {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--secondary-text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dust__item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 0.7rem;
+  padding: 0.5rem 0;
+
+  & + & {
+    border-top: 1px dashed color-mix(in srgb, var(--divider) 80%, transparent);
+  }
+}
+
+.dust__mark {
+  width: 9px;
+  height: 9px;
+  margin-top: 0.35rem;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--secondary-text) 55%, transparent);
+
+  &--never {
+    border-color: var(--error-text);
+    background: var(--error-muted);
+  }
+}
+
+.dust__main {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.dust__meta {
+  font-size: 0.72rem;
+  color: var(--secondary-text);
+}
+
+.queue__item {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+
+  & + & {
+    border-top: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
+  }
+}
+
+// One dot per waiting member (up to six) — the length of the queue at a glance.
+.queue__dots {
+  display: flex;
+  gap: 3px;
+}
+
+.queue__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: $accent;
+
+  &:nth-child(n + 4) {
+    opacity: 0.55;
+  }
+}
+
+// ─── States ────────────────────────────────────────────────────────
+.stats-skeleton {
+  display: grid;
+  gap: 1rem;
+
+  &__lead {
+    height: 210px;
+    border-radius: $radius;
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+  }
+
+  &__kpi {
+    height: 110px;
+    border-radius: 14px;
+  }
+
+  &__chart {
+    height: 260px;
+    border-radius: $radius;
+  }
+}
+
+.stats-error {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--secondary-text);
+}
+
+.stats-footnote {
+  margin: 1.5rem 0 0;
+  font-size: 0.68rem;
+  text-align: center;
+  color: var(--secondary-text);
+
+  @media (min-width: $bp-lg) {
+    grid-column: 1 / -1;
+  }
+}
+</style>
