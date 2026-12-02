@@ -1709,7 +1709,8 @@ export interface paths {
     /**
      * Public price list for the token packages — token amount + price, read
      *     straight from config('tokens.packages') so the frontend never has to
-     *     hardcode prices
+     *     hardcode prices. A signed-in admin also gets the test package. The
+     *     route is public, so the user comes from the Sanctum token, if any
      */
     get: operations['token.packages']
     put?: never
@@ -7085,6 +7086,7 @@ export interface operations {
               amount: string
               price_cents: string
               currency: string
+              test: boolean
             }[]
           }
         }
@@ -7102,7 +7104,7 @@ export interface operations {
       content: {
         'application/json': {
           /** @enum {integer} */
-          amount: '20' | '30' | '40'
+          amount: ''
         }
       }
     }

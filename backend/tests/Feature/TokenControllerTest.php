@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Loan;
+use App\Models\TokenLot;
 use App\Models\TokenPurchase;
 use App\Models\TokenTransaction;
 use App\Models\User;
@@ -26,6 +27,64 @@ class TokenControllerTest extends TestCase
                     ['amount' => 40, 'price_cents' => 1850, 'currency' => 'EUR'],
                 ],
             ]);
+    }
+
+    public function test_test_package_is_hidden_from_guests_and_members(): void
+    {
+        $this->getJson('/api/tokens/packages')
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonMissing(['amount' => 10]);
+
+        $this->actingAs(User::factory()->member()->create(), 'sanctum')
+            ->getJson('/api/tokens/packages')
+            ->assertJsonCount(3, 'data')
+            ->assertJsonMissing(['amount' => 10]);
+    }
+
+    public function test_admins_see_the_test_package_last_and_flagged(): void
+    {
+        $this->actingAs(User::factory()->admin()->create(), 'sanctum')
+            ->getJson('/api/tokens/packages')
+            ->assertOk()
+            ->assertJsonCount(4, 'data')
+            ->assertJsonPath('data.0.test', false)
+            ->assertJsonPath('data.3', ['amount' => 10, 'price_cents' => 100, 'currency' => 'EUR', 'test' => true]);
+    }
+
+    public function test_members_cannot_buy_the_test_package(): void
+    {
+        $this->fakeMollie('tr_1');
+
+        $this->actingAs(User::factory()->member()->create())
+            ->postJson('/api/tokens/checkout', ['amount' => 10])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('amount');
+
+        $this->assertDatabaseCount('token_purchases', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_admins_buy_the_test_package_for_one_euro(): void
+    {
+        $this->fakeMollie('tr_test', 'paid');
+        $admin = User::factory()->admin()->create(['tokens' => 0]);
+
+        $this->actingAs($admin)
+            ->postJson('/api/tokens/checkout', ['amount' => 10])
+            ->assertOk();
+
+        $purchase = TokenPurchase::where('user_id', $admin->id)->firstOrFail();
+        $this->assertSame(100, $purchase->price_cents);
+        $this->assertSame(10, $purchase->token_amount);
+        Http::assertSent(fn ($r) => $r->method() === 'POST'
+            && $r['amount'] === ['currency' => 'EUR', 'value' => '1.00']
+            && str_contains((string) $r['description'], 'Testpaket'));
+
+        // Paid: ten tokens, each worth 10 cents should it ever be refunded.
+        $this->actingAs($admin)->getJson("/api/payments/tokens/{$purchase->id}")->assertJsonPath('status', 'paid');
+        $this->assertSame(10, $admin->fresh()->tokens);
+        $this->assertSame(10, TokenLot::where('token_purchase_id', $purchase->id)->value('unit_cents'));
     }
 
     public function test_checkout_opens_a_mollie_payment(): void

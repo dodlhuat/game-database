@@ -19,6 +19,16 @@ return [
         40 => 1850,
     ],
 
+    /*
+    | Testpaket: only admins see and buy it, to run a real payment through
+    | the live system for as little as possible (Mollie's fees eat it up).
+    | Kept apart from 'packages' so it never shows up for members.
+    */
+    'test_package' => [
+        'amount' => 10,
+        'price_cents' => 100,
+    ],
+
     // Nominalwert eines Tokens in Cent (Mitgliedschaft, Bonus-Berechnung)
     'token_value_cents' => 50,
 

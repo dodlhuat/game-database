@@ -183,6 +183,32 @@
                 </button>
               </article>
             </div>
+
+            <!-- Admins only: run a real payment for as little as possible -->
+            <aside
+              v-if="testPackage && !packagesLoading"
+              class="test-package"
+              aria-labelledby="test-package-title"
+            >
+              <div class="test-package__body">
+                <p class="test-package__eyebrow">{{ $t('pages.tokens.test_eyebrow') }}</p>
+                <h3 id="test-package-title" class="test-package__title">
+                  {{
+                    $t('pages.tokens.test_title', {
+                      amount: testPackage.amount,
+                      price: money(testPackage.price_cents, testPackage.currency),
+                    })
+                  }}
+                </h3>
+                <p class="test-package__text">{{ $t('pages.tokens.test_text') }}</p>
+              </div>
+              <button
+                class="button button-outline test-package__buy"
+                @click="openCheckout(testPackage)"
+              >
+                {{ $t('pages.tokens.test_buy') }}
+              </button>
+            </aside>
           </section>
 
           <section v-if="purchases.length" class="withdraw" aria-labelledby="withdraw-title">
@@ -337,6 +363,8 @@ interface TokenPackage {
   price_cents: number
   currency: string
   featured: boolean
+  /** The admin-only test package (only sent to admins) */
+  test?: boolean
 }
 
 type GameSize = 'small' | 'medium' | 'large'
@@ -399,6 +427,7 @@ const enoughFor = computed<Record<GameSize, number> | null>(() => {
 
 // ── Packages ────────────────────────────────────────────────────────
 const tokenPackages = ref<TokenPackage[]>([])
+const testPackage = ref<TokenPackage | null>(null)
 const packagesLoading = ref(true)
 const checkoutPackage = ref<TokenPackage | null>(null)
 
@@ -433,10 +462,15 @@ async function loadPackages() {
   packagesLoading.value = true
   try {
     const data = await api.get<{
-      data: Array<{ amount: number; price_cents: number; currency: string }>
+      data: Array<{ amount: number; price_cents: number; currency: string; test?: boolean }>
     }>('/tokens/packages')
-    const middle = Math.floor(data.data.length / 2)
-    tokenPackages.value = data.data.map((pkg, i) => ({ ...pkg, featured: i === middle }))
+    // The test package stays out of the grid: its 10 cents a token would
+    // skew the "saving" figures and the featured pick.
+    const regular = data.data.filter((pkg) => !pkg.test)
+    const test = data.data.find((pkg) => pkg.test)
+    const middle = Math.floor(regular.length / 2)
+    tokenPackages.value = regular.map((pkg, i) => ({ ...pkg, featured: i === middle }))
+    testPackage.value = test ? { ...test, featured: false } : null
   } catch {
     error.value = 'Token-Pakete konnten nicht geladen werden.'
   } finally {
@@ -1677,6 +1711,54 @@ $amber-ink: var(--amber-ink);
   }
   .token-stack__disc {
     transition: none;
+  }
+}
+
+// ─── Test package (admins only) ─────────────────────────────────
+// Hatched and dashed: it must never read like an offer.
+.test-package {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding: 1.1rem 1.2rem;
+  border: 1.5px dashed color-mix(in srgb, var(--error-text) 45%, var(--divider));
+  border-radius: 16px;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--error-text) 5%, transparent) 0 10px,
+    transparent 10px 20px
+  );
+
+  @media (min-width: $bp-sm) {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+
+  &__eyebrow {
+    margin: 0 0 0.3rem;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--error-text);
+  }
+
+  &__title {
+    margin: 0 0 0.35rem;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--primary-text);
+  }
+
+  &__text {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--secondary-text);
+  }
+
+  &__buy {
+    white-space: nowrap;
   }
 }
 </style>

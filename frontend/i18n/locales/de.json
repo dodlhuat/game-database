@@ -612,7 +612,11 @@
       "withdraw_block_period_over": "Frist abgelaufen",
       "withdraw_block_not_withdrawable": "Nicht widerrufbar",
       "withdraw_confirm_title": "Kauf widerrufen?",
-      "withdraw_confirm": "{amount} Token werden aus deinem Guthaben entfernt, {price} werden auf dein ursprüngliches Zahlungsmittel zurückerstattet."
+      "withdraw_confirm": "{amount} Token werden aus deinem Guthaben entfernt, {price} werden auf dein ursprüngliches Zahlungsmittel zurückerstattet.",
+      "test_eyebrow": "Nur für Admins sichtbar",
+      "test_title": "Testpaket · {amount} Token für {price}",
+      "test_text": "Nur zum Testen des echten Bezahlvorgangs verwenden. Bei einem Euro fressen die Zahlungsgebühren den Betrag praktisch auf, für den Verein bleibt nichts übrig. Für echte Käufe bitte ein reguläres Paket wählen.",
+      "test_buy": "Testkauf starten"
     }
   },
   "admin": {

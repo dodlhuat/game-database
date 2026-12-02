@@ -23,18 +23,20 @@ class TokenController extends Controller
     /**
      * Public price list for the token packages — token amount + price, read
      * straight from config('tokens.packages') so the frontend never has to
-     * hardcode prices.
+     * hardcode prices. A signed-in admin also gets the test package. The
+     * route is public, so the user comes from the Sanctum token, if any.
      */
     public function packages(): JsonResponse
     {
         $currency = config()->string('tokens.currency');
 
         $packages = [];
-        foreach (config()->array('tokens.packages') as $amount => $priceCents) {
+        foreach ($this->priceList($this->viewer()) as $amount => $priceCents) {
             $packages[] = [
                 'amount' => $amount,
                 'price_cents' => $priceCents,
                 'currency' => $currency,
+                'test' => $amount === $this->testAmount(),
             ];
         }
 
@@ -49,14 +51,13 @@ class TokenController extends Controller
      */
     public function checkout(Request $request): JsonResponse
     {
-        $packages = config()->array('tokens.packages');
+        /** @var User $user */
+        $user = $request->user();
+        $packages = $this->priceList($user);
 
         $request->validate([
             'amount' => ['required', 'integer', Rule::in(array_keys($packages))],
         ]);
-
-        /** @var User $user */
-        $user = $request->user();
 
         if (! $user->isMember() && ! $user->isAdmin()) {
             return response()->json(['message' => 'Nur Mitglieder können Token kaufen.'], 403);
@@ -68,13 +69,14 @@ class TokenController extends Controller
             'user_id' => $user->id,
             'provider' => 'mollie',
             'token_amount' => $amount,
-            'price_cents' => config()->integer("tokens.packages.{$amount}"),
+            'price_cents' => $packages[$amount],
             'currency' => config()->string('tokens.currency'),
             'status' => 'CREATED',
         ]);
 
         try {
-            $checkoutUrl = $this->payments->startCheckout($purchase, "AUA Spieleausleihe · {$amount} Token");
+            $label = $amount === $this->testAmount() ? "{$amount} Token (Testpaket)" : "{$amount} Token";
+            $checkoutUrl = $this->payments->startCheckout($purchase, "AUA Spieleausleihe · {$label}");
         } catch (Throwable $e) {
             report($e);
             $purchase->update(['status' => 'FAILED']);
@@ -150,5 +152,38 @@ class TokenController extends Controller
             'message' => 'Kauf widerrufen. Der Betrag wird auf dein ursprüngliches Zahlungsmittel zurückerstattet.',
             'user' => new UserResource($user),
         ]);
+    }
+
+    /**
+     * Token amount => price in cents of what this user may buy: the regular
+     * packages, plus the test package for admins.
+     *
+     * @return array<int, int>
+     */
+    private function priceList(?User $user): array
+    {
+        $packages = [];
+        foreach (array_keys(config()->array('tokens.packages')) as $amount) {
+            $packages[(int) $amount] = config()->integer("tokens.packages.{$amount}");
+        }
+
+        if ($user?->isAdmin()) {
+            $packages[$this->testAmount()] = config()->integer('tokens.test_package.price_cents');
+        }
+
+        return $packages;
+    }
+
+    private function testAmount(): int
+    {
+        return config()->integer('tokens.test_package.amount');
+    }
+
+    /** The signed-in user on a public route, from the Sanctum token if one was sent. */
+    private function viewer(): ?User
+    {
+        $user = auth('sanctum')->user();
+
+        return $user instanceof User ? $user : null;
     }
 }

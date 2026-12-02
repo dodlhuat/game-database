@@ -9456,7 +9456,7 @@
         "/tokens/packages": {
             "get": {
                 "operationId": "token.packages",
-                "summary": "Public price list for the token packages \u2014 token amount + price, read\nstraight from config('tokens.packages') so the frontend never has to\nhardcode prices",
+                "summary": "Public price list for the token packages \u2014 token amount + price, read\nstraight from config('tokens.packages') so the frontend never has to\nhardcode prices. A signed-in admin also gets the test package. The\nroute is public, so the user comes from the Sanctum token, if any",
                 "tags": [
                     "Token"
                 ],
@@ -9481,12 +9481,16 @@
                                                     },
                                                     "currency": {
                                                         "type": "string"
+                                                    },
+                                                    "test": {
+                                                        "type": "boolean"
                                                     }
                                                 },
                                                 "required": [
                                                     "amount",
                                                     "price_cents",
-                                                    "currency"
+                                                    "currency",
+                                                    "test"
                                                 ]
                                             }
                                         }
@@ -9518,9 +9522,7 @@
                                     "amount": {
                                         "type": "integer",
                                         "enum": [
-                                            "20",
-                                            "30",
-                                            "40"
+                                            ""
                                         ]
                                     }
                                 },

@@ -201,6 +201,78 @@ describe('tokens.vue', () => {
   })
 })
 
+describe('tokens.vue — admin test package', () => {
+  const WITH_TEST = {
+    data: [
+      { amount: 20, price_cents: 1000, currency: 'EUR', test: false },
+      { amount: 30, price_cents: 1450, currency: 'EUR', test: false },
+      { amount: 40, price_cents: 1850, currency: 'EUR', test: false },
+      { amount: 10, price_cents: 100, currency: 'EUR', test: true },
+    ],
+  }
+
+  beforeEach(() => {
+    getMock.mockReset()
+    fetchTokenTransactionsMock.mockReset()
+    fetchTokenTransactionsMock.mockResolvedValue({ data: [], meta: { last_page: 1, total: 0 } })
+    setMemberUser()
+  })
+
+  afterEach(() => {
+    activeWrapper?.unmount()
+    activeWrapper = null
+  })
+
+  it('keeps the test package out of the grid and its saving figures', async () => {
+    getMock.mockImplementation(async (url: string) =>
+      url === '/tokens/purchases' ? { data: [] } : WITH_TEST
+    )
+    const wrapper = await mountTokensPage()
+    await flushPromises()
+
+    const cards = wrapper.findAll('.token-card')
+    expect(cards).toHaveLength(3)
+    expect(cards[1]!.classes()).toContain('token-card--featured')
+    expect(wrapper.findAll('.token-card__save').map((s: DOMWrapper<Element>) => s.text())).toEqual([
+      '−3 %',
+      '−7 %',
+    ])
+  })
+
+  it('offers it apart, marked as a test that only admins see', async () => {
+    getMock.mockImplementation(async (url: string) =>
+      url === '/tokens/purchases' ? { data: [] } : WITH_TEST
+    )
+    const wrapper = await mountTokensPage()
+    await flushPromises()
+
+    const aside = wrapper.find('.test-package')
+    expect(aside.find('.test-package__eyebrow').text()).toBe('Nur für Admins sichtbar')
+    expect(aside.find('.test-package__title').text().replace(/\s/g, ' ')).toBe(
+      'Testpaket · 10 Token für € 1,00'
+    )
+    expect(aside.text()).toContain('Nur zum Testen des echten Bezahlvorgangs verwenden.')
+    expect(aside.text()).toContain('Zahlungsgebühren')
+
+    await aside.find('.test-package__buy').trigger('click')
+    expect(wrapper.findComponent({ name: 'PaymentCheckoutModal' }).props('pkg')).toMatchObject({
+      amount: 10,
+      price_cents: 100,
+      test: true,
+    })
+  })
+
+  it('shows nothing of it when the API sends no test package', async () => {
+    getMock.mockImplementation(async (url: string) =>
+      url === '/tokens/purchases' ? { data: [] } : PACKAGES
+    )
+    const wrapper = await mountTokensPage()
+    await flushPromises()
+
+    expect(wrapper.find('.test-package').exists()).toBe(false)
+  })
+})
+
 describe('tokens.vue — derived figures', () => {
   beforeEach(() => {
     fetchTokenTransactionsMock.mockReset()
