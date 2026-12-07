@@ -86,6 +86,14 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('auth-token', fn (Request $request) => Limit::perMinute(10)->by('auth-token:'.$request->ip())->response($tooMany));
 
+        // Public form that mails up to three photos to every admin
+        RateLimiter::for('donation', function (Request $request) use ($tooMany) {
+            $user = $request->user('sanctum');
+            $key = $user instanceof User ? 'user:'.$user->id : 'ip:'.$request->ip();
+
+            return Limit::perHour(3)->by('donation:'.$key)->response($tooMany);
+        });
+
         RateLimiter::for('address', fn (Request $request) => Limit::perMinute(10)->by('address:'.($request->user()->id ?? $request->ip()))->response($tooMany));
     }
 }

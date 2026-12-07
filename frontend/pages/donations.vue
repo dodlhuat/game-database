@@ -28,6 +28,10 @@
 
         <div v-if="success" class="alert alert-success">
           <p>{{ success }}</p>
+          <p v-if="!auth.isLoggedIn" class="donation-success__register">
+            {{ $t('pages.donations.success_guest_hint') }}
+            <NuxtLink to="/register">{{ $t('pages.donations.success_guest_cta') }} →</NuxtLink>
+          </p>
         </div>
 
         <form v-else class="donation-form" @submit.prevent="submit">
@@ -113,6 +117,52 @@
             <p v-if="errors.images" class="error-text" role="alert">{{ errors.images }}</p>
           </div>
 
+          <!-- Guests: who we should get back to. Members are known from their account. -->
+          <fieldset v-if="!auth.isLoggedIn" class="donation-form__contact">
+            <legend class="form-label">{{ $t('pages.donations.form_contact_legend') }}</legend>
+            <p class="donation-form__contact-hint">{{ $t('pages.donations.form_contact_hint') }}</p>
+            <UiInput
+              v-model="form.name"
+              :label="$t('auth.name')"
+              :error="errors.name"
+              required
+              autocomplete="name"
+            />
+            <UiInput
+              v-model="form.email"
+              type="email"
+              :label="$t('auth.email')"
+              :error="errors.email"
+              required
+              autocomplete="email"
+            />
+            <div class="donation-form__section">
+              <input
+                id="privacy-accepted"
+                v-model="form.privacy_accepted"
+                type="checkbox"
+                class="styled-checkbox"
+                :aria-invalid="!!errors.privacy_accepted"
+                aria-describedby="privacy-accepted-error"
+              />
+              <label for="privacy-accepted">
+                <!-- One span: the label is a flex row, a bare link would become its own column -->
+                <span>
+                  {{ $t('pages.donations.form_privacy_label') }}
+                  <NuxtLink to="/privacy" target="_blank">{{ $t('nav.privacy') }}</NuxtLink>
+                </span>
+              </label>
+              <p
+                v-if="errors.privacy_accepted"
+                id="privacy-accepted-error"
+                class="error-text"
+                role="alert"
+              >
+                {{ errors.privacy_accepted }}
+              </p>
+            </div>
+          </fieldset>
+
           <!-- Honeypot: hidden from real users, bots will fill this -->
           <div class="hp-field" aria-hidden="true">
             <label for="website">Website</label>
@@ -142,8 +192,10 @@
 <script setup lang="ts">
 import { ref, reactive, onBeforeUnmount } from 'vue'
 
-definePageMeta({ middleware: 'auth' })
+import { useAuthStore } from '~/stores/auth'
 
+// Open to guests too: they add their name and email to the form
+const auth = useAuthStore()
 const { submitDonation } = useDonations()
 const { t } = useI18n()
 
@@ -161,6 +213,9 @@ const formLoadedAt = Date.now()
 const form = reactive({
   games: [] as string[],
   confirmed_complete: false,
+  name: '',
+  email: '',
+  privacy_accepted: false,
   images: [] as File[],
   website: '',
   form_loaded_at: formLoadedAt,
@@ -169,6 +224,9 @@ const form = reactive({
 const errors = reactive({
   games: '',
   confirmed_complete: '',
+  name: '',
+  email: '',
+  privacy_accepted: '',
   images: '',
 })
 
@@ -212,6 +270,11 @@ function buildFormData() {
   const fd = new FormData()
   form.games.forEach((g) => fd.append('games[]', g))
   fd.append('confirmed_complete', form.confirmed_complete ? '1' : '0')
+  if (!auth.isLoggedIn) {
+    fd.append('name', form.name)
+    fd.append('email', form.email)
+    fd.append('privacy_accepted', form.privacy_accepted ? '1' : '0')
+  }
   form.images.forEach((file) => fd.append('images[]', file))
   fd.append('website', form.website)
   fd.append('form_loaded_at', String(form.form_loaded_at))
@@ -410,6 +473,33 @@ $hero-muted: var(--secondary-text);
   font-size: 0.875rem;
   margin: 0;
   padding-bottom: 0;
+}
+
+.donation-form__contact {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  min-width: 0;
+
+  legend {
+    padding: 0 0.4rem;
+    margin-left: -0.4rem;
+  }
+}
+
+.donation-form__contact-hint {
+  margin: -0.5rem 0 0;
+  padding: 0;
+  font-size: 0.9rem;
+  color: var(--secondary-text);
+}
+
+.donation-success__register {
+  margin-top: 0.5rem;
 }
 
 .hp-field {

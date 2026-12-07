@@ -28,6 +28,12 @@ onMounted(() => {
             <use href="/svg-icons/icons.svg#north_east" />
           </svg>
         </NuxtLink>
+        <NuxtLink to="/donations" class="app-footer__donate">
+          {{ $t('footer.donate') }}
+          <svg class="icon-svg" aria-hidden="true">
+            <use href="/svg-icons/icons.svg#north_east" />
+          </svg>
+        </NuxtLink>
       </div>
 
       <div class="app-footer__divider" aria-hidden="true" />
@@ -186,7 +192,9 @@ $_sep-w: 1.4rem;
 
   // Sits under the tagline on the same hanging indent — reads as part of
   // the masthead ("…supported by") rather than another legal fine-print link.
-  &__sponsors {
+  // Small accent links under the tagline
+  &__sponsors,
+  &__donate {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;

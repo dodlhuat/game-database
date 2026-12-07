@@ -9,6 +9,9 @@
     <p>
         <strong>{{ $donorName }}</strong> ({{ $donorEmail }}) möchte folgende Spiele verschenken:
     </p>
+    @unless ($isMember)
+        <p style="color: #6b6b6b;">Ohne Konto gesendet: Name und E-Mail-Adresse sind nicht bestätigt.</p>
+    @endunless
     <ul>
         @foreach ($games as $game)
             <li>{{ $game }}</li>

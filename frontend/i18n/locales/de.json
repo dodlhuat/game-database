@@ -44,7 +44,8 @@
   },
   "footer": {
     "tagline": "Gemeinsam mehr spielen.",
-    "sponsors": "Mit Unterstützung unserer Sponsoren"
+    "sponsors": "Mit Unterstützung unserer Sponsoren",
+    "donate": "Spiele spenden"
   },
   "nav": {
     "games": "Spiele",
@@ -519,7 +520,12 @@
       "form_confirm_label": "Ich bestätige, dass alle genannten Spiele vollständig (alle Karten, Steine, Anleitungen etc.) und in einem annehmbaren Zustand sind.",
       "form_images_label": "Fotos (optional, aber hilfreich)",
       "form_images_hint": "PNG, JPG, WEBP — max. 3 Bilder, je max. 5 MB",
-      "form_submit": "Spende abschicken"
+      "form_submit": "Spende abschicken",
+      "form_contact_legend": "Deine Kontaktdaten",
+      "form_contact_hint": "Damit wir uns wegen der Übergabe bei dir melden können. Ein Konto brauchst du dafür nicht.",
+      "form_privacy_label": "Ich bin einverstanden, dass meine Angaben per E-Mail an das AUA-Team gehen und nur für die Abwicklung dieser Spende verwendet werden.",
+      "success_guest_hint": "Lust, auch selbst Spiele auszuborgen?",
+      "success_guest_cta": "Konto erstellen"
     },
     "package": {
       "not_found": "Paket nicht gefunden",

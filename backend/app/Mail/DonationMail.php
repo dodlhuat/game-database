@@ -22,6 +22,8 @@ class DonationMail extends Mailable
         public readonly string $donorEmail,
         public readonly array $games,
         public readonly array $images = [],
+        /** False for guests without an account: their name and email are unverified. */
+        public readonly bool $isMember = true,
     ) {}
 
     public function envelope(): Envelope

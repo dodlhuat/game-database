@@ -38,16 +38,15 @@
             <span class="hero__pickup-dot" aria-hidden="true" />
             {{ $t('pages.home.hero_pickup_chip') }}
           </a>
-          <Transition name="fade">
-            <div v-if="auth.isLoggedIn" class="hero__admin-chip">
-              <NuxtLink to="/donations">
-                <svg class="icon-svg" aria-hidden="true">
-                  <use href="/svg-icons/icons.svg#redeem" />
-                </svg>
-                {{ $t('nav.donations') }}
-              </NuxtLink>
-            </div>
-          </Transition>
+          <div class="hero__admin-chip">
+            <NuxtLink to="/donations">
+              <svg class="icon-svg" aria-hidden="true">
+                <use href="/svg-icons/icons.svg#redeem" />
+              </svg>
+              {{ $t('nav.donations') }}
+            </NuxtLink>
+          </div>
+
           <Transition name="fade">
             <div v-if="auth.isLoggedIn && auth.isAdmin" class="hero__admin-chip">
               <NuxtLink to="/admin">

@@ -96,6 +96,10 @@ Route::get('/languages', [LanguageController::class, 'index']);
 Route::get('/sponsors', [SponsorController::class, 'index']);
 Route::get('/events', [EventController::class, 'index'])->middleware(['auth:sanctum', 'maintenance', 'active']);
 
+// Sachspenden: auch ohne Konto möglich. Ein mitgeschickter Token wird erkannt
+// (DonationRequest), dann kommen Name und E-Mail aus dem Konto.
+Route::post('/donations', [DonationController::class, 'store'])->middleware('throttle:donation');
+
 // Mollie ruft diesen Endpoint direkt an — kein Sanctum-Token. Der Body enthält nur
 // die Zahlungs-ID; der Status wird immer mit unserem API-Key bei Mollie abgefragt.
 Route::post('/webhooks/mollie', [MollieWebhookController::class, 'handle'])->middleware('throttle:60,1');
@@ -135,9 +139,6 @@ Route::middleware(['auth:sanctum', 'maintenance', 'active'])->group(function () 
 
     // Schadensmeldungen
     Route::post('/damage-reports', [DamageReportController::class, 'store']);
-
-    // Sachspenden
-    Route::post('/donations', [DonationController::class, 'store']);
 
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index']);

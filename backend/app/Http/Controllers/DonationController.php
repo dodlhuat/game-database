@@ -15,8 +15,9 @@ class DonationController extends Controller
 
     public function store(DonationRequest $request): JsonResponse
     {
-        /** @var User $user */
-        $user = $request->user();
+        $donor = $request->donor();
+        $name = $donor ? $donor->name : $request->string('name')->trim()->toString();
+        $email = $donor ? $donor->email : $request->string('email')->trim()->toString();
 
         // compressForAttachment() already base64-encodes its returned contents:
         // queue payloads are JSON-encoded, so raw binary must survive serialization
@@ -32,7 +33,7 @@ class DonationController extends Controller
 
         if ($adminEmails->isNotEmpty()) {
             Mail::to($adminEmails->all())->queue(
-                new DonationMail($user->name, $user->email, $games, $images)
+                new DonationMail($name, $email, $games, $images, isMember: $donor !== null)
             );
         }
 

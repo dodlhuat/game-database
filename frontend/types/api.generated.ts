@@ -1997,6 +1997,11 @@ export interface components {
     }
     /** DonationRequest */
     DonationRequest: {
+      name: string
+      /** Format: email */
+      email: string
+      /** @enum {unknown} */
+      privacy_accepted: 'yes' | 'on' | '1' | 1 | 'true' | true
       games: string[]
       /** @enum {unknown} */
       confirmed_complete: 'yes' | 'on' | '1' | 1 | 'true' | true
@@ -3173,8 +3178,19 @@ export interface operations {
           }
         }
       }
-      401: components['responses']['AuthenticationException']
       422: components['responses']['ValidationException']
+      /** @description Too many requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            /** @description Error overview. */
+            message: string
+          }
+        }
+      }
     }
   }
   'duplicatePayment.index': {
