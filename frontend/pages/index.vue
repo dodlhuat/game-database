@@ -34,6 +34,10 @@
         </div>
 
         <div class="hero__chip-row">
+          <a href="#abholung" class="hero__cta-pickup">
+            <span class="hero__pickup-dot" aria-hidden="true" />
+            {{ $t('pages.home.hero_pickup_chip') }}
+          </a>
           <Transition name="fade">
             <div v-if="auth.isLoggedIn" class="hero__admin-chip">
               <NuxtLink to="/donations">
@@ -127,6 +131,9 @@
         </div>
       </div>
     </section>
+
+    <!-- ── Pickup options ─────────────────────────────────────── -->
+    <HomePickupRoute />
 
     <!-- ── Tip: free loan extension ───────────────────────────── -->
     <HomeExtensionTip />
@@ -370,6 +377,38 @@ $indigo-glow: rgba(44, 40, 32, 0.6);
         border-color: $amber-65;
       }
     }
+  }
+
+  // Pickup info: always shown, a quiet sibling of the amber chips
+  &__cta-pickup {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: $hero-muted;
+    text-decoration: none;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid $hero-divider;
+    border-radius: 999px;
+    background: $hero-text-08;
+    transition:
+      color 0.2s,
+      border-color 0.2s;
+    animation: heroIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.48s both;
+
+    &:hover {
+      color: $hero-text;
+      border-color: $amber-40;
+    }
+  }
+
+  &__pickup-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: $amber;
+    box-shadow: 0 0 0 3px $amber-14;
   }
 
   &__scroll-hint {
