@@ -161,19 +161,30 @@ class PublicTest extends TestCase
 
     public function test_latest_privacy_policy_covers_mollie_and_bank_details(): void
     {
-        $content = $this->getJson('/api/privacy')->assertOk()->assertJsonPath('version', '1.3')->json('content');
+        $content = $this->getJson('/api/privacy')->assertOk()->assertJsonPath('version', '1.4')->json('content');
 
         $this->assertStringContainsString('Mollie B.V.', $content);
         $this->assertStringNotContainsString('Stripe', $content);
         $this->assertStringContainsString('IBAN', $content);
         $this->assertStringContainsString('Bonus-Token', $content);
-        $this->assertStringContainsString('Stand: November 2026', $content);
+        $this->assertStringContainsString('Stand: Dezember 2026', $content);
         $this->assertStringContainsString('alle.unsere.abenteuer@gmail.com', $content);
         $this->assertStringContainsString('https://alle-unsere-abenteuer.at', $content);
         $this->assertStringContainsString('Resend', $content);
         $this->assertStringNotContainsString('beispiel.at', $content);
         $this->assertStringContainsString('AUA-Alle.Unsere.Abenteuer', $content);
         $this->assertStringContainsString('St. Pölten', $content);
+        // 1.3 amendments carried over into 1.4
+        $this->assertStringContainsString('Zum Bezahlen werden Sie auf eine Seite von Mollie weitergeleitet', $content);
+    }
+
+    public function test_latest_privacy_policy_covers_guest_donations(): void
+    {
+        $content = $this->getJson('/api/privacy')->assertOk()->json('content');
+
+        $this->assertStringContainsString('k) Sachspenden', $content);
+        $this->assertStringContainsString('auch ohne Benutzerkonto', $content);
+        $this->assertStringContainsString('– Spendenanfragen:', $content);
     }
 
     public function test_cookies_returns_latest_version(): void
